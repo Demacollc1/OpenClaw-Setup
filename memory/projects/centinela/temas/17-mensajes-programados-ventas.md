@@ -33,6 +33,13 @@ Columnas (todas tipo string):
 6. **Envío semanal**: en `Ventas-Envio-semanal`, ajustar día/hora del `scheduleTrigger` (default lunes 7:30) y el `SECRETO` del nodo "Preparar mensaje". Activar (ON). Probar con "Execute Workflow" (usará Ollama si no hay texto).
 7. **Cron de Claude** (último paso): se arma un trigger semanal de Claude que hace POST a `https://n8n.demaco.ec/webhook/ventas-semanal` con `{ "texto": "...", "secret": "<SECRETO>" }`. Requiere que la sesión de Claude tenga salida a `n8n.demaco.ec`. Se valida al configurarlo.
 
+## Control de registro: APROBACIÓN del gerente (2026-12-08)
+Decisión del usuario: no entra cualquiera. Flujo de captura actualizado:
+- **Vendedor nuevo** → se inserta como **pendiente** (`activo='no'`) → al gerente (chat Telegram `7505702099`) le llega un aviso con botones **✅ Aprobar / ❌ Rechazar** → al vendedor se le dice "en revisión". Solo pasa a `activo='si'` (y recibe mensajes) si el gerente aprueba. Al aprobar, se le avisa al vendedor.
+- **Grupo** (solo lo agrega el gerente) → se activa directo (`activo='si'`).
+- El flujo maneja `message` **y** `callback_query` en el MISMO workflow (un bot = un webhook). `callback_data`: `vap|<chat_id>` (aprobar), `vrj|<chat_id>` (rechazar).
+- **Token del bot de ventas:** los nodos de código usan `$env.VENTAS_BOT_TOKEN`; si no existe esa variable, hay que **pegar el token** en los 2 nodos de código ("Responder callback" y "Notificar + responder") reemplazando `PEGA_AQUI_EL_TOKEN_VENTAS`. (El token NO se guarda en el repo.) El Telegram Trigger usa la credencial "Telegram - Bot Ventas".
+
 ## Notas / gotchas
 - **Telegram no deja escribir primero a un usuario**: por eso cada vendedor debe iniciar el chat con el bot (o estar en el grupo). Por eso la captura es necesaria.
 - **SSL de n8n.demaco.ec** debe estar vigente (Telegram es estricto con el webhook). Ya se renovó antes; si vuelve a vencer, los bots de Telegram se caen.
