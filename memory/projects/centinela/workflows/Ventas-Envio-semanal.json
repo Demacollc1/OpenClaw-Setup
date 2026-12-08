@@ -13,14 +13,24 @@
       "name": "Webhook ventas",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [-640, 220],
+      "position": [
+        -640,
+        220
+      ],
       "webhookId": "ventas-semanal-hook"
     },
     {
       "parameters": {
         "rule": {
           "interval": [
-            { "field": "weeks", "triggerAtDay": [1], "triggerAtHour": 7, "triggerAtMinute": 30 }
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
           ]
         }
       },
@@ -28,7 +38,10 @@
       "name": "Cada semana (lunes 7:30)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [-640, 420]
+      "position": [
+        -640,
+        420
+      ]
     },
     {
       "parameters": {
@@ -38,20 +51,27 @@
       "name": "Preparar mensaje",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-400, 320]
+      "position": [
+        -400,
+        320
+      ]
     },
     {
       "parameters": {
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "REEMPLAZAR_TABLA_DESTINATARIOS",
+          "value": "vH9300YSL01PeOPO",
           "mode": "list",
-          "cachedResultName": "ventas_destinatarios"
+          "cachedResultName": "ventas_destinatarios",
+          "cachedResultUrl": "/projects/EgGlivLJ3qfbKfL8/datatables/vH9300YSL01PeOPO"
         },
         "filters": {
           "conditions": [
-            { "keyName": "activo", "keyValue": "si" }
+            {
+              "keyName": "activo",
+              "keyValue": "si"
+            }
           ]
         },
         "options": {}
@@ -60,7 +80,10 @@
       "name": "Obtener destinatarios",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
-      "position": [-180, 320]
+      "position": [
+        -180,
+        320
+      ]
     },
     {
       "parameters": {
@@ -70,7 +93,10 @@
       "name": "Fan out",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [40, 320]
+      "position": [
+        40,
+        320
+      ]
     },
     {
       "parameters": {
@@ -84,21 +110,79 @@
       "name": "Enviar (Telegram)",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [260, 320],
+      "position": [
+        260,
+        320
+      ],
       "credentials": {
-        "telegramApi": { "id": "REEMPLAZAR_CREDENCIAL", "name": "Telegram - Bot Ventas" }
+        "telegramApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Telegram - Bot Ventas"
+        }
       }
     }
   ],
   "connections": {
-    "Webhook ventas": { "main": [[{ "node": "Preparar mensaje", "type": "main", "index": 0 }]] },
-    "Cada semana (lunes 7:30)": { "main": [[{ "node": "Preparar mensaje", "type": "main", "index": 0 }]] },
-    "Preparar mensaje": { "main": [[{ "node": "Obtener destinatarios", "type": "main", "index": 0 }]] },
-    "Obtener destinatarios": { "main": [[{ "node": "Fan out", "type": "main", "index": 0 }]] },
-    "Fan out": { "main": [[{ "node": "Enviar (Telegram)", "type": "main", "index": 0 }]] }
+    "Webhook ventas": {
+      "main": [
+        [
+          {
+            "node": "Preparar mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cada semana (lunes 7:30)": {
+      "main": [
+        [
+          {
+            "node": "Preparar mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar mensaje": {
+      "main": [
+        [
+          {
+            "node": "Obtener destinatarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener destinatarios": {
+      "main": [
+        [
+          {
+            "node": "Fan out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fan out": {
+      "main": [
+        [
+          {
+            "node": "Enviar (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1"
+  },
   "pinData": {},
   "tags": []
 }
