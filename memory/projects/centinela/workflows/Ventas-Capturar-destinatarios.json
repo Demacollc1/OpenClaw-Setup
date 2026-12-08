@@ -1,0 +1,146 @@
+{
+  "name": "Ventas - Capturar destinatarios",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111111",
+      "name": "Bot Ventas (Telegram)",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [-640, 300],
+      "credentials": {
+        "telegramApi": { "id": "REEMPLAZAR_CREDENCIAL", "name": "Telegram - Bot Ventas" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extrae chat_id, tipo (vendedor/grupo) y nombre del update de Telegram\nconst u = $json.message || $json.channel_post || $json.my_chat_member || {};\nconst chat = u.chat || {};\nconst chatId = chat.id;\nif (chatId === undefined || chatId === null) { return []; }\nconst type = String(chat.type || 'private');\nconst tipo = (type === 'private') ? 'vendedor' : 'grupo';\nlet nombre = '';\nif (tipo === 'vendedor') {\n  nombre = [chat.first_name, chat.last_name].filter(Boolean).join(' ') || ((u.from && u.from.first_name) || '') || ('user' + chatId);\n} else {\n  nombre = chat.title || 'Grupo de ventas';\n}\nreturn [{ json: { chat_id: String(chatId), tipo: tipo, nombre: nombre, texto_in: u.text || '' } }];\n"
+      },
+      "id": "a2222222-2222-4222-8222-222222222222",
+      "name": "Parsear",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-420, 300]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "REEMPLAZAR_TABLA_DESTINATARIOS",
+          "mode": "list",
+          "cachedResultName": "ventas_destinatarios"
+        },
+        "filters": {
+          "conditions": [
+            { "keyName": "chat_id", "keyValue": "={{ $json.chat_id }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3333333-3333-4333-8333-333333333333",
+      "name": "Buscar destinatario",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [-200, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decide si ya estaba registrado\nconst p = $('Parsear').item.json;\nconst rows = $('Buscar destinatario').all().map(i => i.json).filter(r => r && String(r.chat_id) === String(p.chat_id));\nreturn [{ json: Object.assign({}, p, { ya_existe: rows.length > 0 }) }];\n"
+      },
+      "id": "a4444444-4444-4444-8444-444444444444",
+      "name": "Decidir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [20, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict", "version": 3 },
+          "conditions": [
+            {
+              "id": "c",
+              "leftValue": "={{ $json.ya_existe }}",
+              "rightValue": false,
+              "operator": { "type": "boolean", "operation": "false", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a5555555-5555-4555-8555-555555555555",
+      "name": "Nuevo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "REEMPLAZAR_TABLA_DESTINATARIOS",
+          "mode": "list",
+          "cachedResultName": "ventas_destinatarios"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "tipo": "={{ $json.tipo }}",
+            "nombre": "={{ $json.nombre }}",
+            "activo": "si"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "chat_id", "displayName": "chat_id", "required": false, "display": true, "type": "string", "removed": false },
+            { "id": "tipo", "displayName": "tipo", "required": false, "display": true, "type": "string", "removed": false },
+            { "id": "nombre", "displayName": "nombre", "required": false, "display": true, "type": "string", "removed": false },
+            { "id": "activo", "displayName": "activo", "required": false, "display": true, "type": "string", "removed": false }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "a6666666-6666-4666-8666-666666666666",
+      "name": "Insertar",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [460, 200]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.tipo === 'grupo' ? ('✅ Grupo registrado para los avisos de ventas: ' + $json.nombre) : ('✅ Listo ' + $json.nombre + ', quedaste registrado para recibir los avisos de ventas. 💪') }}",
+        "additionalFields": {}
+      },
+      "id": "a7777777-7777-4777-8777-777777777777",
+      "name": "Confirmar registro",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [680, 200],
+      "credentials": {
+        "telegramApi": { "id": "REEMPLAZAR_CREDENCIAL", "name": "Telegram - Bot Ventas" }
+      }
+    }
+  ],
+  "connections": {
+    "Bot Ventas (Telegram)": { "main": [[{ "node": "Parsear", "type": "main", "index": 0 }]] },
+    "Parsear": { "main": [[{ "node": "Buscar destinatario", "type": "main", "index": 0 }]] },
+    "Buscar destinatario": { "main": [[{ "node": "Decidir", "type": "main", "index": 0 }]] },
+    "Decidir": { "main": [[{ "node": "Nuevo?", "type": "main", "index": 0 }]] },
+    "Nuevo?": { "main": [[{ "node": "Insertar", "type": "main", "index": 0 }], []] },
+    "Insertar": { "main": [[{ "node": "Confirmar registro", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "tags": []
+}

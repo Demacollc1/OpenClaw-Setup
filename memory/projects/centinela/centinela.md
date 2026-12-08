@@ -50,6 +50,10 @@ n8n (`n8n.demaco.ec`) + Ollama local (`qwen3:8b`) + n8n Data Tables + Wazzup (Wh
 ---
 
 ## Changelog
+- **2026-12-08** — **Mensajes programados a la fuerza de ventas (Telegram).** Entregados 2 workflows (`workflows/Ventas-Capturar-destinatarios.json`, `workflows/Ventas-Envio-semanal.json`): captura de `chat_id` (grupo + vendedores) en tabla `ventas_destinatarios`, y envío semanal cuyo texto lo redacta Claude (cron) con respaldo Ollama. Falta: crear bot + tabla, importar/activar, y armar el cron de Claude. (`temas/17`). **Nota:** los workflows ahora se guardan en el repo (`workflows/`) — antes vivían en scratchpad y se perdían al reiniciar.
+- **2026-10-28** — **Empleado = solo casos (v10).** La IA ya no conversa con empleados (les respondía como clientes por el prompt base "asistente comercial"). Ahora el empleado pide "crear caso" → recopilación paso a paso (área/descripción/responsable/sucursal/urgencia) → caso con N° de seguimiento + aviso a Telegram. Además: filtro de grupos en el router. (`playbook.md` §4)
+- **2026-10-28** — **Airbnb recordatorios v4:** el mensaje incluye el número de reserva (extraído del iCal) + link del formulario de pago (Jotform). (`temas/16`)
+- **2026-10-24** — **Clientes (v9):** identifica por teléfono (nuevo vs recurrente) con tabla `clientes`; perfil/preferencias inyectados al prompt.
 - **2026-10-23** — Consolidado **v8** (`Demaco-Atencion-v8-CONSOLIDADO-TEST.json`): v6 + limpiadoras (interpreta día/hora/insumos → Telegram al gerente) + playbooks/KB + fix "alerta de clasificación una sola vez" + respuestas reales del LLM. Reemplaza v7 y v6+limpieza. A prueba. (`temas/16`)
 - **2026-10-22** — 🚨 **BLOQUEADOR: certificado SSL de n8n.demaco.ec VENCIDO** → Telegram rechaza webhooks; bots de Telegram (registro limpieza, casos, operador) caídos. Wazzup/WhatsApp aún tolera. Requiere renovar cert en servidor (usuario sin acceso → pasar a admin). (`temas/16`)
 - **2026-10-22** — Bot Telegram de limpieza creado (@Limpiezairbnbot) + flujo de registro entregado. Requerimiento ampliado: preguntar día/hora/insumos, IA interpreta, avisa al gerente, alerta si no confirma.
@@ -61,4 +65,4 @@ n8n (`n8n.demaco.ec`) + Ollama local (`qwen3:8b`) + n8n Data Tables + Wazzup (Wh
 
 ---
 
-*Última actualización: 2026-10-23*
+*Última actualización: 2026-12-08*

@@ -1,0 +1,104 @@
+{
+  "name": "Ventas - Envio semanal",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ventas-semanal",
+        "responseMode": "onReceived",
+        "responseData": "allEntries",
+        "options": {}
+      },
+      "id": "b1111111-1111-4111-8111-111111111111",
+      "name": "Webhook ventas",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-640, 220],
+      "webhookId": "ventas-semanal-hook"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "weeks", "triggerAtDay": [1], "triggerAtHour": 7, "triggerAtMinute": 30 }
+          ]
+        }
+      },
+      "id": "b2222222-2222-4222-8222-222222222222",
+      "name": "Cada semana (lunes 7:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-640, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtiene el texto a enviar.\n// 1) Si viene por webhook con {texto} y el secreto correcto -> usa ese (lo redacta Claude).\n// 2) Si no -> lo genera Ollama (respaldo).\nconst SECRETO = 'CAMBIA_ESTE_SECRETO';\nconst b = ($json.body) || null;\nlet texto = '';\nlet origen = 'ollama';\nif (b && b.texto && String(b.secret || '') === SECRETO) {\n  texto = String(b.texto).trim();\n  origen = 'claude';\n}\nif (!texto) {\n  const prompt = '/no_think\\nEres el coach de ventas de DEMACO (ferreteria/distribuidor en Ecuador). Redacta un mensaje BREVE (3 a 5 frases) para la fuerza de ventas al inicio de la semana: saludo corto, un enfoque claro para la semana y UN tip de ventas accionable. Tono motivador y profesional. Sin markdown, sin emojis excesivos.';\n  try {\n    const r = await this.helpers.httpRequest({ method: 'POST', url: 'http://host.docker.internal:11434/api/generate', body: { model: 'qwen3:8b', prompt: prompt, stream: false }, json: true, timeout: 60000 });\n    texto = (((r && r.response) || '')).replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\n  } catch (e) { texto = ''; }\n}\nif (!texto) { texto = '¡Buena semana, equipo! 💪 Enfóquense en sus 3 clientes clave y en dar seguimiento a las cotizaciones abiertas. ¡A cerrar!'; }\nreturn [{ json: { texto: texto, origen: origen } }];\n"
+      },
+      "id": "b3333333-3333-4333-8333-333333333333",
+      "name": "Preparar mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-400, 320]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "REEMPLAZAR_TABLA_DESTINATARIOS",
+          "mode": "list",
+          "cachedResultName": "ventas_destinatarios"
+        },
+        "filters": {
+          "conditions": [
+            { "keyName": "activo", "keyValue": "si" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b4444444-4444-4444-8444-444444444444",
+      "name": "Obtener destinatarios",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [-180, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un item por destinatario, con el texto a enviar\nconst texto = $('Preparar mensaje').item.json.texto;\nconst dests = $('Obtener destinatarios').all().map(i => i.json).filter(r => r && r.chat_id && String(r.activo) === 'si');\nif (!dests.length) { return []; }\nreturn dests.map(d => ({ json: { chat_id: String(d.chat_id), texto: texto, nombre: d.nombre || '', tipo: d.tipo || '' } }));\n"
+      },
+      "id": "b5555555-5555-4555-8555-555555555555",
+      "name": "Fan out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [40, 320]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "additionalFields": {}
+      },
+      "id": "b6666666-6666-4666-8666-666666666666",
+      "name": "Enviar (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [260, 320],
+      "credentials": {
+        "telegramApi": { "id": "REEMPLAZAR_CREDENCIAL", "name": "Telegram - Bot Ventas" }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook ventas": { "main": [[{ "node": "Preparar mensaje", "type": "main", "index": 0 }]] },
+    "Cada semana (lunes 7:30)": { "main": [[{ "node": "Preparar mensaje", "type": "main", "index": 0 }]] },
+    "Preparar mensaje": { "main": [[{ "node": "Obtener destinatarios", "type": "main", "index": 0 }]] },
+    "Obtener destinatarios": { "main": [[{ "node": "Fan out", "type": "main", "index": 0 }]] },
+    "Fan out": { "main": [[{ "node": "Enviar (Telegram)", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "tags": []
+}

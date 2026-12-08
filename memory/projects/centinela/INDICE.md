@@ -26,6 +26,9 @@
 | 14 | Base de conocimiento DEMACO | [temas/14-base-conocimiento-demaco.md](temas/14-base-conocimiento-demaco.md) | Locales, horarios, teléfonos, políticas — para playbooks/RAG |
 | 15 | Inventario de workflows | [temas/15-inventario-workflows.md](temas/15-inventario-workflows.md) | Qué hace cada flujo en n8n y cuál es la base |
 | 16 | Airbnb: recordatorios limpieza | [temas/16-airbnb-recordatorios-limpieza.md](temas/16-airbnb-recordatorios-limpieza.md) | Centinela reutilizado: avisos al personal por iCal + WhatsApp |
+| 17 | Mensajes programados a ventas | [temas/17-mensajes-programados-ventas.md](temas/17-mensajes-programados-ventas.md) | Envío semanal por Telegram a grupo + vendedores; contenido por Claude (cron) + respaldo Ollama |
+
+> 💾 Los workflows de n8n ahora viven en [`workflows/`](workflows/) (durables en el repo).
 
 ## 🔎 Cómo usar este índice
 1. ¿Pregunta general o estado? → `centinela.md`.
