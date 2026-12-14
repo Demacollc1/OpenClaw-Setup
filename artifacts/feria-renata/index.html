@@ -22,7 +22,7 @@
     html, body {
       margin: 0; padding: 0; color-scheme: light; background-color: #f4f6f9; color: #111827;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 15px; line-height: 1.45; min-height: 100vh; overflow-x: hidden;
+      font-size: 15px; line-height: 1.45; min-height: 100vh; overflow-x: clip;
     }
     img { max-width: 100%; display: block; }
     button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
@@ -31,14 +31,16 @@
 
     .app-header { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 40; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22); }
     .header-inner { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .brand-logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #6366f1, #ec4899); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; flex-shrink: 0; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-logo { width: 44px; height: 44px; flex-shrink: 0; }
+    .brand-logo svg { width: 100%; height: 100%; display: block; }
     .brand-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
     .brand-sub { margin: 2px 0 0; font-size: 11px; color: #cbd5e1; }
     .sync-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,0.12); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.2); }
     .sync-badge.ok { background: rgba(16,185,129,0.2); color: #a7f3d0; border-color: rgba(16,185,129,0.4); }
     .sync-badge.warn { background: rgba(245,158,11,0.2); color: #fde68a; border-color: rgba(245,158,11,0.4); }
     .header-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    @media (max-width: 700px) { .app-header { position: static; } }
 
     .tabs-bar { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 66px; z-index: 35; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .tabs-inner { max-width: 1200px; margin: 0 auto; display: flex; padding: 8px 12px; gap: 6px; min-width: max-content; }
@@ -219,7 +221,7 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-logo">R</div>
+        <div class="brand-logo"><svg id="logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Logo Feria de Renata: niña sonriente haciendo el símbolo de paz"><defs><linearGradient id="rlogo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#ec4899"/></linearGradient><clipPath id="rlogo-clip"><circle cx="100" cy="100" r="92"/></clipPath></defs><circle cx="100" cy="100" r="98" fill="#fff"/><circle cx="100" cy="100" r="92" fill="url(#rlogo-bg)"/><g clip-path="url(#rlogo-clip)"><g fill="#fff" opacity=".55"><path d="M38 52l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path d="M160 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="52" cy="140" r="2.5"/></g><path fill="#2a1a14" d="M100 34c-38 0-56 30-55 66 1 26-8 46-4 70 3 18 10 30 10 30h98s7-12 10-30c4-24-5-44-4-70 1-36-17-66-55-66z"/><path fill="none" stroke="#3d2a20" stroke-width="2.5" stroke-linecap="round" d="M52 120c-6 18 0 34-4 52M148 120c6 18 0 34 4 52M58 90c-8 14-6 26-8 40"/><rect x="90" y="136" width="20" height="26" rx="6" fill="#e3a886"/><path fill="#fff" d="M44 210c2-34 24-52 56-52s54 18 56 52z"/><path fill="none" stroke="#e2e8f0" stroke-width="2" d="M84 160c4 7 28 7 32 0"/><g transform="translate(100 186)"><path fill="#5b7bd5" d="M-1 0c-6-10-20-12-21-3s10 10 21 3zM1 0c6-10 20-12 21-3S12 10 1 0z"/><path fill="#8fa8ea" d="M-1 2c-4 6-14 9-15 3s8-6 15-3zM1 2c4 6 14 9 15 3s-8-6-15-3z"/><circle cx="-13" cy="-5" r="1.4" fill="#f5c542"/><circle cx="13" cy="-5" r="1.4" fill="#f5c542"/><rect x="-1.2" y="-6" width="2.4" height="12" rx="1.2" fill="#2a3a6b"/></g><ellipse cx="100" cy="104" rx="34" ry="38" fill="#f0bf9b"/><ellipse cx="66" cy="108" rx="5" ry="8" fill="#e8b08c"/><ellipse cx="134" cy="108" rx="5" ry="8" fill="#e8b08c"/><path fill="#2a1a14" d="M64 112c-4-34 12-52 36-50 24-2 40 16 36 50-4-16-12-30-26-36-4-2-8-4-10-8-2 4-6 6-10 8-14 6-22 20-26 36z"/><path fill="none" stroke="#3d2a20" stroke-width="1.6" stroke-linecap="round" d="M100 66c-6 8-18 12-26 24M100 66c6 8 18 12 26 24"/><path fill="none" stroke="#2a1a14" stroke-width="4" stroke-linecap="round" d="M78 92q8-5 16-1M106 91q8-4 16 1"/><path fill="none" stroke="#2a1a14" stroke-width="3.4" stroke-linecap="round" d="M79 104q7-7 14 0M107 104q7-7 14 0"/><ellipse cx="78" cy="117" rx="7" ry="4.5" fill="#f08a8a" opacity=".55"/><ellipse cx="122" cy="117" rx="7" ry="4.5" fill="#f08a8a" opacity=".55"/><path fill="none" stroke="#c98b6a" stroke-width="2" stroke-linecap="round" d="M97 112q3 3 6 0"/><path fill="#7a2b32" d="M83 121q17 4 34 0q-3 15-17 15t-17-15z"/><path fill="#fff" d="M85 122q15 3.5 30 0l-1.5 5q-13.5 2-27 0z"/><rect x="98.5" y="122.6" width="4" height="4.6" fill="#7a2b32"/><path fill="#e86a7a" d="M92 132q8 4 16 0q-3 4-8 4t-8-4z"/><g transform="translate(6 6) rotate(-6 158 150)"><path fill="#f0bf9b" stroke="#c98b6a" stroke-width="1.4" d="M146 150l-6 62h30l-4-62z"/><rect x="140" y="80" width="11" height="58" rx="5.5" fill="#f0bf9b" stroke="#c98b6a" stroke-width="1.4" transform="rotate(-16 146 136)"/><rect x="156" y="78" width="11" height="60" rx="5.5" fill="#f0bf9b" stroke="#c98b6a" stroke-width="1.4" transform="rotate(14 161 136)"/><rect x="140" y="126" width="34" height="32" rx="12" fill="#f0bf9b" stroke="#c98b6a" stroke-width="1.4"/><path fill="none" stroke="#c98b6a" stroke-width="1.4" stroke-linecap="round" d="M160 132q8 0 12 4M160 140q8 0 12 4"/><rect x="138" y="136" width="26" height="10" rx="5" fill="#f0bf9b" stroke="#c98b6a" stroke-width="1.4"/></g></g><circle cx="100" cy="100" r="92" fill="none" stroke="#fff" stroke-width="4"/></svg></div>
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <h1 class="brand-title">Feria de Renata</h1>
@@ -1859,6 +1861,28 @@
       } catch (e) { fallback(); }
     }
 
+    /* ---------- Logo (SVG del encabezado) ---------- */
+    function logoSvgString() {
+      const el = document.getElementById('logo-svg');
+      return el ? el.outerHTML.replace(' id="logo-svg"', '') : '';
+    }
+    function logoPng(size) {
+      return new Promise((resolve) => {
+        const svg = logoSvgString();
+        if (!svg) return resolve(null);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const c = document.createElement('canvas'); c.width = c.height = size;
+            c.getContext('2d').drawImage(img, 0, 0, size, size);
+            resolve(c.toDataURL('image/png'));
+          } catch (e) { resolve(null); }
+        };
+        img.onerror = () => resolve(null);
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      });
+    }
+
     /* ---------- Código de barras (JsBarcode, carga diferida) ---------- */
     function loadScript(srcs) {
       return new Promise((resolve, reject) => {
@@ -2034,13 +2058,16 @@
 
         // Portada en la primera página
         doc.setFillColor(15, 23, 42); doc.rect(0, 0, 210, 34, 'F');
+        const logo = await logoPng(300);
+        const TX = logo ? M + 30 : M, TW = logo ? W - 30 : W;
+        if (logo) { try { doc.addImage(logo, 'PNG', M, 4, 26, 26); } catch (e) {} }
         doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18);
-        doc.text(pdfText(s.title || 'Catálogo Feria de Renata'), M, 15);
+        doc.text(pdfText(s.title || 'Catálogo Feria de Renata'), TX, 15);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
-        doc.text(doc.splitTextToSize(pdfText(s.welcome || ''), W).slice(0, 2), M, 22);
+        doc.text(doc.splitTextToSize(pdfText(s.welcome || ''), TW).slice(0, 2), TX, 22);
         const groups = productsByCategory();
         doc.setFontSize(8.5); doc.setTextColor(203, 213, 225);
-        doc.text(pdfText(`Pedidos por WhatsApp: ${s.whatsapp || '-'}   |   Categorías: ${groups.map(g => g[0]).join(', ')}`), M, 30.5);
+        doc.text(pdfText(`Pedidos por WhatsApp: ${s.whatsapp || '-'}   |   Categorías: ${groups.map(g => g[0]).join(', ')}`), TX, 30.5);
         let y = 42;
 
         groups.forEach(([cat, items]) => {
@@ -2091,7 +2118,7 @@
           }
           sections.push(`<h2>${esc(cat)} <span>${items.length}</span></h2><div class="grid">${cards.join('')}</div>`);
         }
-        const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(s.title)}</title><style>body{margin:0;font-family:-apple-system,sans-serif;background:#f4f6f9;color:#111;padding:16px;}main{max-width:1040px;margin:0 auto;}h1{text-align:center;margin:0 0 6px;}.sub{text-align:center;color:#64748b;margin:0 0 18px;}h2{background:#1e1b4b;color:#fff;font-size:17px;padding:8px 14px;border-radius:10px;margin:22px 0 12px;display:flex;justify-content:space-between;}h2 span{font-weight:400;font-size:13px;}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;flex-direction:column;}.img-box{aspect-ratio:1/1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;}.img-box img{width:100%;height:100%;object-fit:cover;}.thumbs{display:flex;gap:6px;padding:8px 10px 0;overflow-x:auto;}.thumbs img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;flex:none;}.body{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1;}.body small{color:#64748b;}.body p{margin:0;font-size:13px;color:#475569;}.body ul{margin:0;padding-left:18px;font-size:12.5px;color:#334155;}.price{font-size:20px;font-weight:800;color:#4f46e5;margin-top:auto;}.bc{max-width:100%;height:auto;max-height:70px;align-self:center;}.wa{display:block;text-align:center;background:#059669;color:#fff;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;}</style></head><body><main><h1>${esc(s.title)}</h1><p class="sub">${esc(s.welcome)}</p>${sections.join('')}</main></body></html>`;
+        const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(s.title)}</title><style>body{margin:0;font-family:-apple-system,sans-serif;background:#f4f6f9;color:#111;padding:16px;}main{max-width:1040px;margin:0 auto;}h1{text-align:center;margin:0 0 6px;}.sub{text-align:center;color:#64748b;margin:0 0 18px;}h2{background:#1e1b4b;color:#fff;font-size:17px;padding:8px 14px;border-radius:10px;margin:22px 0 12px;display:flex;justify-content:space-between;}h2 span{font-weight:400;font-size:13px;}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;flex-direction:column;}.img-box{aspect-ratio:1/1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;}.img-box img{width:100%;height:100%;object-fit:cover;}.thumbs{display:flex;gap:6px;padding:8px 10px 0;overflow-x:auto;}.thumbs img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;flex:none;}.body{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1;}.body small{color:#64748b;}.body p{margin:0;font-size:13px;color:#475569;}.body ul{margin:0;padding-left:18px;font-size:12.5px;color:#334155;}.price{font-size:20px;font-weight:800;color:#4f46e5;margin-top:auto;}.bc{max-width:100%;height:auto;max-height:70px;align-self:center;}.wa{display:block;text-align:center;background:#059669;color:#fff;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;}</style></head><body><main><div style="width:96px;height:96px;margin:0 auto 8px">${logoSvgString()}</div><h1>${esc(s.title)}</h1><p class="sub">${esc(s.welcome)}</p>${sections.join('')}</main></body></html>`;
         await saveFile('MiniCatalogo_Feria_Renata.html', html);
       } finally { busy(btn, false); }
     }
@@ -2344,6 +2371,11 @@
     });
 
     /* ===================== 14. ARRANQUE ===================== */
+    const hdrEl = document.querySelector('.app-header'), tabsEl = document.querySelector('.tabs-bar');
+    const placeTabs = () => { tabsEl.style.top = (getComputedStyle(hdrEl).position === 'sticky' ? hdrEl.offsetHeight : 0) + 'px'; };
+    const hdrObserver = new ResizeObserver(placeTabs);
+    hdrObserver.observe(hdrEl);
+    window.addEventListener('resize', placeTabs);
     loadStateSync();
     let startTab = 'inventory';
     try { startTab = localStorage.getItem(LS_KEY + '_tab') || 'inventory'; } catch (e) {}
