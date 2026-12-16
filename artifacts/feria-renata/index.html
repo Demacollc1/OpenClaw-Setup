@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Feria de Renata — Ventas</title>
-  <meta name="claude:search" content="Punto de venta para una feria escolar o navideña: inventario con fotos, carrito de cobro con métodos de pago, historial de ventas, gastos y cierre de caja. Separa mercadería en consignación (liquidación y devolución al proveedor) de mercadería de compra propia. Incluye mini catálogo para clientes por categoría, con fichas de producto, varias fotos, código de barras, pedido por WhatsApp y exportación a PDF y una guía imprimible para registrar ventas a mano sin internet.">
+  <meta name="claude:search" content="Punto de venta para una feria escolar o navideña: inventario con fotos, carrito de cobro con métodos de pago y promociones por volumen, historial de ventas corregible, gastos y cierre de caja con conteo de billetes y monedas. Separa mercadería en consignación (liquidación y devolución al proveedor) de mercadería de compra propia. Incluye mini catálogo para clientes por categoría, con fichas de producto, varias fotos, código de barras, pedido por WhatsApp y exportación a PDF y una guía imprimible para registrar ventas a mano sin internet.">
   <style>
     :root {
       color-scheme: light;
@@ -207,6 +207,14 @@
     @media (min-width: 640px) { .guide-summary-grid { grid-template-columns: repeat(4, 1fr); } }
     .guide-summary-grid-3 { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #94a3b8; font-size: 12px; font-weight: 800; color: #0f172a; }
     @media (min-width: 640px) { .guide-summary-grid-3 { grid-template-columns: repeat(3, 1fr); } }
+    .cash-rows { display: flex; flex-direction: column; gap: 6px; }
+    .cash-row { display: grid; grid-template-columns: 48px 36px minmax(0,1fr) 36px 72px; gap: 6px; align-items: center; }
+    .cash-row .btn { min-height: 36px; padding: 0; }
+    .cash-den { font-weight: 800; }
+    .cash-qty { text-align: center; font-size: 16px; font-weight: 800; padding: 6px; }
+    .cash-sub { text-align: right; font-size: 13px; color: var(--text-muted); font-weight: 700; }
+    .cash-tot { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 6px; font-weight: 800; }
+    input:disabled { background: var(--surface-alt); color: var(--text-muted); }
     .cat-desc { margin: 0; font-size: 13px; color: #475569; line-height: 1.4; }
     .feat { margin: 0; padding-left: 18px; font-size: 12.5px; color: #334155; line-height: 1.45; }
     .bc-wrap { display: flex; justify-content: center; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
@@ -238,7 +246,7 @@
           ⬆ Importar
           <input type="file" accept=".json,application/json" style="display:none;" onchange="importFullBackup(event)">
         </label>
-        <button class="btn btn-sm btn-rose" onclick="openConfirmModal('¿Reiniciar todos los datos?', 'Se restaurarán los 10 productos precargados de Kitton y KALI S.A.S. y se borrarán todas las ventas y gastos, en todos los dispositivos.', resetApp)">↺ Reiniciar</button>
+        <button class="btn btn-sm btn-rose" onclick="openConfirmModal('¿Reiniciar todos los datos?', 'Se restaurarán los 10 productos precargados de Kitton y KALI S.A.S. y se borrarán todas las ventas, gastos, cierres de caja y promociones, en todos los dispositivos.', resetApp)">↺ Reiniciar</button>
       </div>
     </div>
   </header>
@@ -247,9 +255,10 @@
     <div class="tabs-inner">
       <button class="tab-btn active" data-tab="inventory" onclick="switchTab('inventory')">1. Factura e Inventario</button>
       <button class="tab-btn" data-tab="pos" onclick="switchTab('pos')">2. Punto de Venta</button>
-      <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">3. Indicadores y Cierre</button>
-      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">4. Mini Catálogo</button>
-      <button class="tab-btn" data-tab="guide" onclick="switchTab('guide')">5. Guía Imprimible</button>
+      <button class="tab-btn" data-tab="cash" onclick="switchTab('cash')">3. Cierre de Caja</button>
+      <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">4. Indicadores</button>
+      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">5. Mini Catálogo</button>
+      <button class="tab-btn" data-tab="guide" onclick="switchTab('guide')">6. Guía Imprimible</button>
     </div>
   </nav>
 
@@ -306,6 +315,17 @@
         </div>
       </div>
 
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🏷️ Promociones por volumen</h2>
+            <p class="prod-meta">Ej.: 2 por $9 · 3 por $12. El carrito aplica solo la combinación más barata.</p>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="openPromoEditor()">+ Nueva promoción</button>
+        </div>
+        <div id="promos-list" class="card-body" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
       <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <div style="display:flex;gap:8px;flex:1;min-width:240px;flex-wrap:wrap;">
           <input id="inv-search" class="input" type="search" placeholder="Buscar por código, nombre o categoría..." oninput="renderInventory()" style="flex:1;min-width:180px;">
@@ -341,6 +361,7 @@
               <div id="cart-items" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
               <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:10px;">
                 <div style="display:flex;justify-content:space-between;font-size:13px;"><span>Subtotal:</span><strong id="cart-subtotal">$0.00</strong></div>
+                <div id="cart-promos" style="display:flex;flex-direction:column;gap:4px;"></div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <label class="label" for="cart-discount-pct" style="margin:0;">Descuento (%):</label>
                   <input id="cart-discount-pct" type="text" autocomplete="off" inputmode="decimal" value="0" class="input" style="width:90px;text-align:right;" oninput="renderCart()">
@@ -375,6 +396,69 @@
             <div id="sales-history" class="card-body" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB CIERRE DE CAJA -->
+    <section id="panel-cash" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🧮 Cierre de Caja</h2>
+            <p class="prod-meta">Anota el vuelto con el que empezaron y cuenta billetes y monedas al final. Se guarda solo.</p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <label class="label" for="cash-date" style="margin:0;">Día</label>
+            <input id="cash-date" type="date" class="input" style="width:auto;" onchange="renderCash(true)">
+            <span id="cash-status" class="badge badge-slate">Abierta</span>
+          </div>
+        </div>
+        <div id="cash-day-kpis" class="card-body grid-4"></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card" style="margin:0;">
+          <div class="card-header"><h2 class="card-title">💵 Fondo y salidas</h2></div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label class="label" for="cash-float">Fondo inicial (vuelto con el que empezamos) $</label>
+              <input id="cash-float" class="input cash-in" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="onCashInput()">
+            </div>
+            <div>
+              <label class="label" for="cash-out">Salidas de efectivo (pagos hechos con plata de la caja) $</label>
+              <input id="cash-out" class="input cash-in" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="onCashInput()">
+            </div>
+            <div>
+              <label class="label" for="cash-note">Nota del cierre</label>
+              <input id="cash-note" class="input cash-in" type="text" placeholder="Ej. se pagó el hielo con la caja" oninput="onCashInput()">
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin:0;">
+          <div class="card-header"><h2 class="card-title">📊 Resultado</h2></div>
+          <div id="cash-result" class="card-body" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🪙 Conteo de billetes y monedas</h2>
+          <button type="button" class="btn btn-sm btn-outline" onclick="openConfirmModal('¿Poner el conteo en cero?', 'Se borrarán las cantidades contadas de este día.', clearCashCount)">Poner en cero</button>
+        </div>
+        <div class="card-body grid-2">
+          <div><p class="kpi-label" style="margin-bottom:6px;">Billetes</p><div id="cash-bills" class="cash-rows"></div></div>
+          <div><p class="kpi-label" style="margin-bottom:6px;">Monedas</p><div id="cash-coins" class="cash-rows"></div></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:16px;">
+        <button type="button" class="btn btn-outline" onclick="copyCashSummary()">📋 Copiar resumen</button>
+        <button type="button" id="cash-close-btn" class="btn btn-emerald" onclick="toggleCloseDay()">✓ Cerrar caja del día</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">🗂️ Historial de cierres</h2></div>
+        <div id="cash-history" class="card-body" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </section>
 
@@ -621,6 +705,72 @@
     </div>
   </div>
 
+  <!-- MODAL PROMOCIÓN -->
+  <div id="promo-modal" class="modal-backdrop" onclick="closePromoEditor()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="pe-title" class="card-title">Promoción</h3>
+        <button class="btn btn-sm btn-outline" onclick="closePromoEditor()" aria-label="Cerrar">✕</button>
+      </div>
+      <form onsubmit="savePromoEditor(event)" style="display:flex;flex-direction:column;overflow:hidden;">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <input type="hidden" id="pe-id">
+          <div><label class="label" for="pe-name">Nombre de la promoción *</label><input id="pe-name" class="input" required placeholder="Ej. Brownies por volumen"></div>
+          <div>
+            <p class="label">Productos incluidos (se pueden combinar entre sí)</p>
+            <div id="pe-products" style="display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:8px;"></div>
+          </div>
+          <div>
+            <p class="label">Escalas de precio (1 unidad = PVP del producto)</p>
+            <div id="pe-tiers" style="display:flex;flex-direction:column;gap:6px;"></div>
+            <button type="button" class="btn btn-sm btn-outline" style="margin-top:6px;" onclick="addPromoTier()">+ Agregar escala</button>
+          </div>
+          <div id="pe-preview" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12.5px;"></div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;"><input id="pe-active" type="checkbox" checked style="width:18px;height:18px;"> Promoción activa</label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closePromoEditor()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar promoción</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CORREGIR VENTA -->
+  <div id="sale-modal" class="modal-backdrop" onclick="closeSaleEditor()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div><h3 class="card-title">Corregir venta</h3><p id="se-sub" class="prod-meta"></p></div>
+        <button class="btn btn-sm btn-outline" onclick="closeSaleEditor()" aria-label="Cerrar">✕</button>
+      </div>
+      <form onsubmit="saveSaleEditor(event)" style="display:flex;flex-direction:column;overflow:hidden;">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <input type="hidden" id="se-id">
+          <div id="se-items" style="display:flex;flex-direction:column;gap:8px;"></div>
+          <button type="button" class="btn btn-sm btn-amber" onclick="applyPromosToSaleEditor()">🏷️ Aplicar promociones actuales</button>
+          <div class="grid-2">
+            <div>
+              <label class="label" for="se-pay">Método de pago</label>
+              <select id="se-pay" class="select">
+                <option value="Efectivo">💵 Efectivo</option>
+                <option value="Deuna!">📱 Deuna!</option>
+                <option value="Transferencia">🏦 Transferencia</option>
+                <option value="Tarjeta">💳 Tarjeta</option>
+              </select>
+            </div>
+            <div><label class="label" for="se-note">Nota</label><input id="se-note" class="input" type="text"></div>
+          </div>
+          <div id="se-total" style="display:flex;justify-content:space-between;font-size:17px;font-weight:800;color:var(--primary);"></div>
+          <p class="prod-meta">Para cambiar cantidades, anula la venta y regístrala de nuevo (así el stock queda correcto).</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeSaleEditor()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar corrección</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- CONFIRM -->
   <div id="confirm-modal" class="modal-backdrop" onclick="closeConfirmModal()">
     <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
@@ -688,6 +838,8 @@
         activeTab: 'inventory',
         promoMediaIds: [],
         media: {}, // mediaId -> { assetId, isGif } (fotos guardadas en la nube del artefacto)
+        promos: [],   // promociones por volumen
+        closings: {}, // cierres de caja por día (YYYY-MM-DD)
         catalogSettings: {
           title: 'Feria de Renata — Regalos & Detalles',
           whatsapp: '+593 99 000 0000',
@@ -742,7 +894,7 @@
       for (const s of state.sales) {
         if (s.annulled) continue;
         const sub = Number(s.subtotal) || 0, ratio = sub > 0 ? (Number(s.total) || 0) / sub : 1;
-        for (const it of (s.items || [])) if (it.productId === prodId) t += (Number(it.unitPrice) || 0) * (Number(it.qty) || 0) * ratio;
+        for (const it of (s.items || [])) if (it.productId === prodId) t += it.lineTotal != null ? (Number(it.lineTotal) || 0) : (Number(it.unitPrice) || 0) * (Number(it.qty) || 0) * ratio;
       }
       return t;
     }
@@ -779,6 +931,8 @@
       if (!Array.isArray(state.sales)) state.sales = [];
       if (!Array.isArray(state.expenses)) state.expenses = [];
       if (!state.media || typeof state.media !== 'object') state.media = {};
+      if (!Array.isArray(state.promos)) state.promos = [];
+      if (!state.closings || typeof state.closings !== 'object' || Array.isArray(state.closings)) state.closings = {};
       if (!state.catalogSettings) state.catalogSettings = getDefaultState().catalogSettings;
       state.products.forEach(p => {
         if (!p.modality) p.modality = 'consignacion';
@@ -860,7 +1014,7 @@
     }
 
     function configPayload() {
-      return { products: state.products, catalogSettings: state.catalogSettings, promoMediaIds: state.promoMediaIds, media: state.media };
+      return { products: state.products, catalogSettings: state.catalogSettings, promoMediaIds: state.promoMediaIds, media: state.media, promos: state.promos };
     }
     function scheduleConfigSave() {
       if (!DB) return;
@@ -937,6 +1091,7 @@
           if (d.catalogSettings) state.catalogSettings = Object.assign({}, state.catalogSettings, d.catalogSettings);
           state.promoMediaIds = Array.isArray(d.promoMediaIds) ? d.promoMediaIds : [];
           state.media = (d.media && typeof d.media === 'object') ? d.media : {};
+          state.promos = Array.isArray(d.promos) ? d.promos : [];
           normalizeState();
           lastCfgJSON = JSON.stringify(configPayload());
           applyRemoteMedia();
@@ -958,6 +1113,25 @@
         saveLocalOnly();
         safeRender();
       }, () => setSyncBadge('Ventas sin sincronizar', 'warn'));
+
+      DB.collection('closings').onSnapshot(qs => {
+        const fromCache = !!(qs.metadata && qs.metadata.fromCache);
+        const remote = {};
+        (qs.docs || []).forEach(d => { const c = clone(d.data()); if (c && c.id) remote[c.id] = c; });
+        if (!fromCache) {
+          Object.keys(state.closings).forEach(k => {
+            const c = state.closings[k];
+            const meaningful = c.status === 'closed' || cents(c.float) || cents(c.cashOut) || Object.values(c.counts || {}).some(Boolean);
+            if (!remote[k] && meaningful && !cashDirty[k]) scheduleCashSave(k);
+          });
+        }
+        const next = fromCache ? Object.assign({}, state.closings, remote) : remote;
+        Object.keys(state.closings).forEach(k => { if (cashDirty[k] || cashBusy[k]) next[k] = state.closings[k]; });
+        Object.values(remote).forEach(c => { if (!cashDirty[c.id] && !cashBusy[c.id]) cashLastJSON[c.id] = JSON.stringify(Object.assign({}, c, { updatedAt: '' })); });
+        state.closings = next;
+        saveLocalOnly();
+        renderCash();
+      }, () => {});
 
       DB.collection('expenses').onSnapshot(qs => {
         const fromCache = !!(qs.metadata && qs.metadata.fromCache);
@@ -1086,6 +1260,7 @@
       if (panel) panel.classList.add('active');
       if (tab === 'inventory') renderInventory();
       if (tab === 'pos') renderPOS();
+      if (tab === 'cash') renderCash(true);
       if (tab === 'reports') renderReports();
       if (tab === 'catalog') renderCatalog();
       if (tab === 'guide') renderGuide();
@@ -1093,7 +1268,7 @@
       try { localStorage.setItem(LS_KEY + '_tab', tab); } catch (e) {}
     }
     function renderAll() {
-      [renderInvoiceButtons, renderInventory, renderPOS, renderReports, renderCatalog, renderGuide].forEach(fn => {
+      [renderInvoiceButtons, renderPromos, renderInventory, renderPOS, renderCash, renderReports, renderCatalog, renderGuide].forEach(fn => {
         try { fn(); } catch (e) { console.warn(fn.name, e); }
       });
       hydrateVisibleImages();
@@ -1357,6 +1532,7 @@
                 <span class="badge ${avail > 0 ? 'badge-emerald' : 'badge-rose'}">Stock: ${avail}</span>
               </div>
               <div style="font-weight:800;font-size:13px;line-height:1.25;color:var(--text);">${esc(p.name)}</div>
+              ${promoForProduct(p.id) ? `<span class="badge badge-amber" style="white-space:normal;align-self:flex-start;">🏷️ ${esc(tiersText(promoForProduct(p.id)))}</span>` : ''}
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:4px;gap:4px;flex-wrap:wrap;">
                 <strong style="font-size:16px;color:var(--primary);">${fmt(p.salePrice)}</strong>
                 <button type="button" class="btn btn-sm btn-primary" onclick="event.stopPropagation();addToCart('${pid}');">+ Agregar</button>
@@ -1399,56 +1575,59 @@
       renderCart();
     }
     function getCartTotals() {
-      let subtotal = 0;
-      cart.forEach(item => { const p = state.products.find(x => x.id === item.productId); if (p) subtotal += (Number(p.salePrice) || 0) * item.qty; });
-      const pct = Math.max(0, Math.min(100, num(document.getElementById('cart-discount-pct').value)));
-      const extra = Math.max(0, num(document.getElementById('cart-discount').value));
-      const totalDiscount = Math.min(subtotal, subtotal * pct / 100 + extra);
-      return { subtotal, totalDiscount, total: Math.max(0, subtotal - totalDiscount) };
+      return priceCart(cart, num(document.getElementById('cart-discount-pct').value), num(document.getElementById('cart-discount').value));
     }
     function renderCart() {
       const container = document.getElementById('cart-items');
       cart = cart.filter(c => state.products.some(p => p.id === c.productId));
+      const res = getCartTotals();
       if (!cart.length) {
         container.innerHTML = '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:13px;border:1px dashed var(--border);border-radius:10px;">Toca un producto o "+ Agregar" para iniciar una venta.</div>';
       } else {
-        container.innerHTML = cart.map(item => {
-          const p = state.products.find(x => x.id === item.productId);
-          const unit = Number(p.salePrice) || 0, pid = esc(p.id);
+        container.innerHTML = res.lines.map(l => {
+          const p = l.p, unit = Number(p.salePrice) || 0, pid = esc(p.id), promo = l.after < l.list;
+          const pr = promoForProduct(p.id);
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;">
               <div style="min-width:0;flex:1;">
                 <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${shortNumOf(p)} ${esc(p.name)}</div>
-                <div class="prod-meta">${fmt(unit)} c/u · Subtotal: <strong>${fmt(unit * item.qty)}</strong></div>
+                <div class="prod-meta">${fmt(unit)} c/u · ${promo ? `<s>${fmt(l.list / 100)}</s> <strong style="color:var(--emerald);">${fmt(l.after / 100)}</strong>` : `Subtotal: <strong>${fmt(l.list / 100)}</strong>`}</div>
+                ${pr ? `<div class="prod-meta" style="color:#92400e;">🏷️ ${esc(pr.name)}: ${esc(tiersText(pr))}</div>` : ''}
               </div>
               <div style="display:flex;align-items:center;gap:4px;">
                 <button type="button" class="btn btn-sm btn-outline" aria-label="Quitar uno" onclick="changeCartQty('${pid}', -1)">−</button>
-                <span style="min-width:24px;text-align:center;font-weight:800;">${item.qty}</span>
+                <span style="min-width:24px;text-align:center;font-weight:800;">${l.qty}</span>
                 <button type="button" class="btn btn-sm btn-outline" aria-label="Agregar uno" onclick="changeCartQty('${pid}', 1)">+</button>
               </div>
             </div>`;
         }).join('');
       }
-      const { subtotal, total } = getCartTotals();
-      document.getElementById('cart-subtotal').textContent = fmt(subtotal);
-      document.getElementById('cart-total').textContent = fmt(total);
+      document.getElementById('cart-promos').innerHTML = res.applied.map(a => `
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--emerald);font-weight:700;"><span>🏷️ ${esc(a.name)} (${a.qty} u. por ${fmt(a.price)})</span><span>−${fmt(a.list - a.price)}</span></div>`).join('');
+      document.getElementById('cart-subtotal').textContent = fmt(res.subtotal);
+      document.getElementById('cart-total').textContent = fmt(res.total);
     }
     function completeSale() {
       if (!cart.length) return showToast('El carrito está vacío', true);
-      const items = [];
       for (const c of cart) {
         const p = state.products.find(x => x.id === c.productId);
         if (!p) continue;
         const avail = getAvailQty(p);
         if (c.qty > avail) return showToast(`Stock insuficiente para ${p.name} (disp: ${avail})`, true);
-        items.push({ productId: p.id, sku: p.sku, name: p.name, qty: c.qty, unitPrice: Number(p.salePrice) || 0, unitCost: getUnitRealCost(p), modality: isOwnProduct(p) ? 'propia' : 'consignacion' });
       }
-      if (!items.length) return showToast('No hay artículos válidos en el carrito', true);
-      const { subtotal, totalDiscount, total } = getCartTotals();
+      const res = getCartTotals();
+      if (!res.lines.length) return showToast('No hay artículos válidos en el carrito', true);
+      const items = res.lines.map(l => ({
+        productId: l.p.id, sku: l.p.sku, name: l.p.name, qty: l.qty,
+        unitPrice: Number(l.p.salePrice) || 0, unitCost: getUnitRealCost(l.p),
+        modality: isOwnProduct(l.p) ? 'propia' : 'consignacion',
+        lineTotal: l.final / 100, promo: l.after < l.list ? l.promo : null
+      }));
       const sale = {
         id: 'sale_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         date: new Date().toISOString(),
-        items, subtotal, discount: totalDiscount, total,
+        items, subtotal: res.subtotal, discount: res.totalDiscount, promoDiscount: res.promoDiscount, total: res.total,
+        promos: res.applied,
         paymentMethod: document.getElementById('cart-payment').value || 'Efectivo',
         note: (document.getElementById('cart-note').value || '').trim(),
         annulled: false,
@@ -1459,7 +1638,7 @@
       saveLocalOnly();
       if (DB) uploadSale(sale);
       renderAll();
-      showToast(`Venta registrada por ${fmt(total)} (${sale.paymentMethod}) ✓`);
+      showToast(`Venta registrada por ${fmt(sale.total)} (${sale.paymentMethod}) ✓`);
     }
     function toggleAnnulSale(saleId) {
       const s = state.sales.find(x => x.id === saleId);
@@ -1500,16 +1679,487 @@
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                 <strong style="font-size:15px;${s.annulled ? 'text-decoration:line-through;' : ''}">${fmt(s.total)}</strong>
                 <span class="badge badge-indigo">${esc(s.paymentMethod || 'Efectivo')}</span>
-                ${s.discount > 0 ? `<span class="badge badge-amber">Desc. ${fmt(s.discount)}</span>` : ''}
+                ${s.promoDiscount > 0 ? `<span class="badge badge-emerald">Promo −${fmt(s.promoDiscount).slice(1)}</span>` : ''}
+                ${s.discount - (s.promoDiscount || 0) > 0.004 ? `<span class="badge badge-amber">Desc. ${fmt(s.discount - (s.promoDiscount || 0))}</span>` : ''}
+                ${(s.edits || []).length ? `<span class="badge badge-slate" title="Antes: ${fmt(s.edits[0].prevTotal)}">Corregida</span>` : ''}
                 ${s.annulled ? '<span class="badge badge-rose">ANULADA</span>' : ''}
                 ${s.pendingUpload ? '<span class="badge badge-slate">Sin subir</span>' : ''}
               </div>
-              <button type="button" class="btn btn-sm btn-outline" onclick="toggleAnnulSale('${esc(s.id)}')">${s.annulled ? 'Restaurar' : 'Anular'}</button>
+              <div style="display:flex;gap:6px;flex:none;">
+                ${s.annulled ? '' : `<button type="button" class="btn btn-sm btn-outline" onclick="openSaleEditor('${esc(s.id)}')">✏️ Corregir</button>`}
+                <button type="button" class="btn btn-sm btn-outline" onclick="toggleAnnulSale('${esc(s.id)}')">${s.annulled ? 'Restaurar' : 'Anular'}</button>
+              </div>
             </div>
             <div class="prod-meta" style="margin-top:4px;">${summary}</div>
             <div class="prod-meta" style="margin-top:2px;">${fmtDateTime(s.date)}${s.note ? ' · ' + esc(s.note) : ''}</div>
           </div>`;
       }).join('');
+    }
+
+    /* ===================== PROMOCIONES POR VOLUMEN ===================== */
+    const cents = (v) => Math.round((Number(v) || 0) * 100);
+    function activePromos() {
+      return (state.promos || []).filter(pr => pr.active !== false && (pr.productIds || []).length && (pr.tiers || []).length);
+    }
+    function promoForProduct(id) { return activePromos().find(pr => pr.productIds.includes(id)) || null; }
+    function tiersText(pr) {
+      return (pr.tiers || []).slice().sort((a, b) => a.qty - b.qty).map(t => `${t.qty} x ${fmt(t.price)}`).join(' · ');
+    }
+    // Precio mínimo (centavos) para qty unidades: combina escalas y unidades sueltas
+    function bestGroupCents(qty, unitCents, tiers) {
+      const best = [0];
+      for (let n = 1; n <= qty; n++) {
+        let b = best[n - 1] + unitCents;
+        for (const t of tiers) {
+          const tq = Math.round(Number(t.qty) || 0), tp = cents(t.price);
+          if (tq >= 1 && tq <= n && tp > 0) b = Math.min(b, best[n - tq] + tp);
+        }
+        best[n] = b;
+      }
+      return best[qty];
+    }
+    // Reparte target centavos entre líneas en proporción a l[key]; el resto va a las líneas mayores
+    function allocateCents(lines, key, target, out) {
+      const base = lines.reduce((a, l) => a + l[key], 0);
+      if (!lines.length) return;
+      if (base <= 0) { lines.forEach((l, i) => { l[out] = i === 0 ? target : 0; }); return; }
+      let acc = 0;
+      lines.forEach(l => { l[out] = Math.floor(l[key] * target / base); acc += l[out]; });
+      const order = lines.map((_, i) => i).sort((a, b) => lines[b][key] - lines[a][key]);
+      for (let r = target - acc, j = 0; r > 0; r--, j++) lines[order[j % order.length]][out]++;
+    }
+    // items: [{productId, qty}] -> precios con promos + descuento manual (pct %, extra $)
+    function priceCart(items, pct = 0, extra = 0) {
+      const lines = items.map(c => {
+        const p = state.products.find(x => x.id === c.productId);
+        return p ? { p, productId: p.id, qty: c.qty, list: cents(p.salePrice) * c.qty, after: null, promo: null } : null;
+      }).filter(Boolean);
+      const applied = [];
+      for (const pr of activePromos()) {
+        const ls = lines.filter(l => !l.promo && pr.productIds.includes(l.productId));
+        const q = ls.reduce((a, l) => a + l.qty, 0);
+        if (!q) continue;
+        const list = ls.reduce((a, l) => a + l.list, 0);
+        const price = Math.min(list, bestGroupCents(q, Math.round(list / q), pr.tiers));
+        if (price >= list) continue;
+        allocateCents(ls, 'list', price, 'after');
+        ls.forEach(l => { l.promo = pr.name; });
+        applied.push({ id: pr.id, name: pr.name, qty: q, list: list / 100, price: price / 100 });
+      }
+      lines.forEach(l => { if (l.after == null) l.after = l.list; });
+      const sub = lines.reduce((a, l) => a + l.list, 0), afterPromo = lines.reduce((a, l) => a + l.after, 0);
+      const manual = Math.min(afterPromo, Math.round(afterPromo * Math.max(0, Math.min(100, pct)) / 100) + cents(Math.max(0, extra)));
+      const total = afterPromo - manual;
+      allocateCents(lines, 'after', total, 'final');
+      return {
+        lines, applied,
+        subtotal: sub / 100, promoDiscount: (sub - afterPromo) / 100, manualDiscount: manual / 100,
+        totalDiscount: (sub - total) / 100, total: total / 100
+      };
+    }
+
+    function renderPromos() {
+      const el = document.getElementById('promos-list');
+      if (!el) return;
+      const promos = state.promos || [];
+      if (!promos.length) {
+        el.innerHTML = '<div class="prod-meta" style="text-align:center;padding:6px;">Sin promociones. Crea una para aplicar precios por volumen en el carrito.</div>';
+        return;
+      }
+      el.innerHTML = promos.map(pr => {
+        const names = (pr.productIds || []).map(id => state.products.find(p => p.id === id)).filter(Boolean).map(p => `#${shortNumOf(p)} ${esc(p.name)}`).join(', ') || '<span style="color:var(--rose);">sin productos</span>';
+        const on = pr.active !== false;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:10px;background:${on ? '#fff' : 'var(--surface-alt)'};opacity:${on ? 1 : 0.7};">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <strong>${esc(pr.name)}</strong>
+                <span class="badge badge-amber">${esc(tiersText(pr))}</span>
+                <span class="badge ${on ? 'badge-emerald' : 'badge-slate'}">${on ? 'Activa' : 'Pausada'}</span>
+              </div>
+              <div class="prod-meta" style="margin-top:3px;">${names}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm btn-outline" onclick="togglePromo('${esc(pr.id)}')">${on ? 'Pausar' : 'Activar'}</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="openPromoEditor('${esc(pr.id)}')">✏️ Editar</button>
+              <button type="button" class="btn btn-sm btn-outline" style="color:var(--rose);" aria-label="Eliminar promoción" onclick="askDeletePromo('${esc(pr.id)}')">🗑️</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    let peTiers = [];
+    function openPromoEditor(id) {
+      const pr = id ? (state.promos || []).find(x => x.id === id) : null;
+      document.getElementById('pe-title').textContent = pr ? 'Editar promoción' : 'Nueva promoción';
+      document.getElementById('pe-id').value = pr ? pr.id : '';
+      document.getElementById('pe-name').value = pr ? pr.name : '';
+      document.getElementById('pe-active').checked = pr ? pr.active !== false : true;
+      const sel = new Set(pr ? pr.productIds : []);
+      document.getElementById('pe-products').innerHTML = state.products.map(p => `
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 2px;">
+          <input type="checkbox" class="pe-prod" value="${esc(p.id)}" ${sel.has(p.id) ? 'checked' : ''} onchange="renderPromoPreview()" style="width:18px;height:18px;flex:none;">
+          <span>#${shortNumOf(p)} ${esc(p.name)} <span class="prod-meta">(${fmt(p.salePrice)})</span></span>
+        </label>`).join('');
+      peTiers = pr ? pr.tiers.map(t => ({ qty: String(t.qty), price: String(t.price) })) : [{ qty: '2', price: '' }, { qty: '3', price: '' }];
+      renderPromoTiers();
+      document.getElementById('promo-modal').classList.add('open');
+    }
+    function closePromoEditor() { document.getElementById('promo-modal').classList.remove('open'); }
+    function renderPromoTiers() {
+      document.getElementById('pe-tiers').innerHTML = peTiers.map((t, i) => `
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="input" type="text" inputmode="numeric" autocomplete="off" aria-label="Cantidad" value="${esc(t.qty)}" style="width:80px;" oninput="peTiers[${i}].qty=this.value;renderPromoPreview()">
+          <span class="prod-meta" style="white-space:nowrap;">unid. por $</span>
+          <input class="input" type="text" inputmode="decimal" autocomplete="off" aria-label="Precio total" value="${esc(t.price)}" placeholder="0,00" style="width:100px;" oninput="peTiers[${i}].price=this.value;renderPromoPreview()">
+          <span id="pe-unit-${i}" class="prod-meta" style="flex:1;"></span>
+          <button type="button" class="btn btn-sm btn-outline" aria-label="Quitar escala" onclick="peTiers.splice(${i},1);renderPromoTiers()">✕</button>
+        </div>`).join('');
+      renderPromoPreview();
+    }
+    function addPromoTier() {
+      const last = peTiers.length ? Math.round(num(peTiers[peTiers.length - 1].qty)) : 1;
+      peTiers.push({ qty: String((last || 1) + 1), price: '' });
+      renderPromoTiers();
+    }
+    function readPromoTiers() {
+      return peTiers.map(t => ({ qty: Math.round(num(t.qty)), price: Math.round(num(t.price) * 100) / 100 })).filter(t => t.qty >= 2 && t.price > 0);
+    }
+    function renderPromoPreview() {
+      peTiers.forEach((t, i) => {
+        const el = document.getElementById('pe-unit-' + i);
+        const q = Math.round(num(t.qty)), pr = num(t.price);
+        if (el) el.textContent = q >= 2 && pr > 0 ? `${fmt(pr / q)} c/u` : (q === 1 ? '1 u. usa el PVP' : '');
+      });
+      const ids = [...document.querySelectorAll('.pe-prod:checked')].map(x => x.value);
+      const p = state.products.find(x => x.id === ids[0]);
+      const tiers = readPromoTiers(), box = document.getElementById('pe-preview');
+      if (!p || !tiers.length) { box.innerHTML = '<span class="prod-meta">Elige productos y al menos una escala de 2 o más unidades para ver la simulación.</span>'; return; }
+      const unit = cents(p.salePrice);
+      const rows = [1, 2, 3, 4, 5, 6].map(n => {
+        const c = bestGroupCents(n, unit, tiers), save = unit * n - c;
+        return `<tr><td>${n} u.</td><td class="text-right"><strong>${fmt(c / 100)}</strong></td><td class="text-right" style="color:${save > 0 ? 'var(--emerald)' : 'var(--text-muted)'};">${save > 0 ? 'ahorra ' + fmt(save / 100) : '—'}</td></tr>`;
+      }).join('');
+      box.innerHTML = `<div style="font-weight:800;margin-bottom:4px;">Simulación con ${esc(p.name)} (${fmt(p.salePrice)} c/u)</div><table style="font-size:12.5px;"><tbody>${rows}</tbody></table>`;
+    }
+    function savePromoEditor(e) {
+      e.preventDefault();
+      const id = document.getElementById('pe-id').value;
+      const name = document.getElementById('pe-name').value.trim();
+      const productIds = [...document.querySelectorAll('.pe-prod:checked')].map(x => x.value);
+      const tiers = readPromoTiers().sort((a, b) => a.qty - b.qty);
+      const active = document.getElementById('pe-active').checked;
+      if (!name) return showToast('Ponle un nombre a la promoción', true);
+      if (!productIds.length) return showToast('Elige al menos un producto', true);
+      if (!tiers.length) return showToast('Agrega al menos una escala de 2 o más unidades con precio', true);
+      if (new Set(tiers.map(t => t.qty)).size !== tiers.length) return showToast('Hay dos escalas con la misma cantidad', true);
+      if (active) {
+        const clash = (state.promos || []).filter(pr => pr.id !== id && pr.active !== false && pr.productIds.some(pid => productIds.includes(pid)));
+        if (clash.length) return showToast(`Un producto ya está en la promoción activa "${clash[0].name}"`, true);
+      }
+      const obj = { name, productIds, tiers, active };
+      if (id) Object.assign(state.promos.find(x => x.id === id), obj);
+      else state.promos.push(Object.assign({ id: 'promo_' + Date.now() }, obj));
+      saveStateLocal();
+      closePromoEditor();
+      renderAll();
+      showToast('Promoción guardada ✓');
+    }
+    function togglePromo(id) {
+      const pr = state.promos.find(x => x.id === id);
+      if (!pr) return;
+      if (pr.active === false) {
+        const clash = state.promos.filter(o => o.id !== id && o.active !== false && o.productIds.some(pid => pr.productIds.includes(pid)));
+        if (clash.length) return showToast(`Un producto ya está en la promoción activa "${clash[0].name}"`, true);
+      }
+      pr.active = pr.active === false;
+      saveStateLocal(); renderAll();
+    }
+    function askDeletePromo(id) {
+      const pr = state.promos.find(x => x.id === id);
+      if (!pr) return;
+      openConfirmModal('¿Eliminar promoción?', `Se eliminará "${pr.name}". Las ventas ya registradas no cambian.`, () => {
+        state.promos = state.promos.filter(x => x.id !== id);
+        saveStateLocal(); renderAll();
+        showToast('Promoción eliminada');
+      });
+    }
+
+    /* ===================== CORREGIR VENTA ===================== */
+    function itemCharged(s, it) {
+      if (it.lineTotal != null) return Number(it.lineTotal) || 0;
+      const sub = Number(s.subtotal) || 0, ratio = sub > 0 ? (Number(s.total) || 0) / sub : 1;
+      return Math.round((Number(it.unitPrice) || 0) * (Number(it.qty) || 0) * ratio * 100) / 100;
+    }
+    function openSaleEditor(id) {
+      const s = state.sales.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('se-id').value = s.id;
+      document.getElementById('se-sub').textContent = `${fmtDateTime(s.date)} · registrada por ${fmt(s.total)}`;
+      document.getElementById('se-items').innerHTML = (s.items || []).map((it, i) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;font-size:13px;">${it.qty}× ${esc(it.name)}</div>
+            <div class="prod-meta">Precio de lista: ${fmt(it.unitPrice)} c/u = ${fmt((Number(it.unitPrice) || 0) * it.qty)}</div>
+          </div>
+          <div style="text-align:right;">
+            <label class="label" for="se-line-${i}" style="margin:0 0 2px;">Cobrado $</label>
+            <input id="se-line-${i}" class="input se-line" type="text" inputmode="decimal" autocomplete="off" value="${itemCharged(s, it).toFixed(2)}" style="width:100px;text-align:right;" oninput="updateSaleEditorTotal()">
+          </div>
+        </div>`).join('');
+      document.getElementById('se-pay').value = s.paymentMethod || 'Efectivo';
+      document.getElementById('se-note').value = s.note || '';
+      updateSaleEditorTotal();
+      document.getElementById('sale-modal').classList.add('open');
+    }
+    function closeSaleEditor() { document.getElementById('sale-modal').classList.remove('open'); }
+    function saleEditorLines() { return [...document.querySelectorAll('.se-line')].map(el => Math.round(num(el.value) * 100) / 100); }
+    function updateSaleEditorTotal() {
+      const s = state.sales.find(x => x.id === document.getElementById('se-id').value);
+      if (!s) return;
+      const t = saleEditorLines().reduce((a, v) => a + v, 0), d = t - (Number(s.total) || 0);
+      document.getElementById('se-total').innerHTML = `<span>Nuevo total:</span><span>${fmt(t)} <span class="prod-meta" style="font-weight:700;">(${d === 0 ? 'sin cambio' : (d > 0 ? '+' : '−') + fmt(Math.abs(d)) + ' vs. antes'})</span></span>`;
+    }
+    function applyPromosToSaleEditor() {
+      const s = state.sales.find(x => x.id === document.getElementById('se-id').value);
+      if (!s) return;
+      const res = priceCart((s.items || []).map(it => ({ productId: it.productId, qty: it.qty })));
+      if (!res.applied.length) return showToast('Ninguna promoción activa aplica a esta venta', true);
+      (s.items || []).forEach((it, i) => {
+        const l = res.lines.find(x => x.productId === it.productId);
+        if (l) document.getElementById('se-line-' + i).value = (l.final / 100).toFixed(2);
+      });
+      updateSaleEditorTotal();
+      showToast('Promoción aplicada: ' + res.applied.map(a => `${a.name} ${a.qty} u. = ${fmt(a.price)}`).join(', '));
+    }
+    function saveSaleEditor(e) {
+      e.preventDefault();
+      const s = state.sales.find(x => x.id === document.getElementById('se-id').value);
+      if (!s) return;
+      const vals = saleEditorLines();
+      if (vals.some(v => v < 0)) return showToast('Los montos no pueden ser negativos', true);
+      const prevTotal = Number(s.total) || 0, prevMethod = s.paymentMethod;
+      (s.items || []).forEach((it, i) => { it.lineTotal = vals[i]; });
+      s.total = Math.round(vals.reduce((a, v) => a + v, 0) * 100) / 100;
+      s.discount = Math.round(((Number(s.subtotal) || 0) - s.total) * 100) / 100;
+      s.paymentMethod = document.getElementById('se-pay').value || 'Efectivo';
+      s.note = document.getElementById('se-note').value.trim();
+      s.edits = (s.edits || []).concat({ at: new Date().toISOString(), prevTotal, prevMethod });
+      saveLocalOnly();
+      if (DB) {
+        if (s.pendingUpload) uploadSale(s);
+        else { const c = clone(s); delete c.pendingUpload; DB.doc('sales/' + s.id).set(c).catch(() => showToast('No se pudo guardar la corrección en la nube', true)); }
+      }
+      closeSaleEditor();
+      renderAll();
+      showToast(`Venta corregida: ${fmt(prevTotal)} → ${fmt(s.total)} ✓`);
+    }
+
+    /* ===================== CIERRE DE CAJA ===================== */
+    const DENOMS = [
+      { k: 'b100', v: 10000, l: '$100', t: 'b' }, { k: 'b50', v: 5000, l: '$50', t: 'b' }, { k: 'b20', v: 2000, l: '$20', t: 'b' },
+      { k: 'b10', v: 1000, l: '$10', t: 'b' }, { k: 'b5', v: 500, l: '$5', t: 'b' }, { k: 'b1', v: 100, l: '$1', t: 'b' },
+      { k: 'c100', v: 100, l: '$1', t: 'c' }, { k: 'c50', v: 50, l: '50¢', t: 'c' }, { k: 'c25', v: 25, l: '25¢', t: 'c' },
+      { k: 'c10', v: 10, l: '10¢', t: 'c' }, { k: 'c5', v: 5, l: '5¢', t: 'c' }, { k: 'c1', v: 1, l: '1¢', t: 'c' }
+    ];
+    const PAY_METHODS = ['Efectivo', 'Deuna!', 'Transferencia', 'Tarjeta'];
+    function dayKey(d) {
+      const x = new Date(d);
+      if (isNaN(x.getTime())) return '';
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    }
+    const todayKey = () => dayKey(new Date());
+    function fmtDay(k) { const [y, m, d] = String(k).split('-'); return d && m ? `${d}/${m}/${y}` : k; }
+    function cashDay() { const el = document.getElementById('cash-date'); return (el && el.value) || todayKey(); }
+    function getClosing(day) {
+      if (!state.closings[day]) state.closings[day] = { id: day, date: day, float: 0, cashOut: 0, note: '', counts: {}, status: 'open' };
+      return state.closings[day];
+    }
+    function daySalesSummary(day) {
+      const list = state.sales.filter(s => !s.annulled && dayKey(s.date) === day);
+      const by = {}; PAY_METHODS.forEach(m => { by[m] = 0; });
+      list.forEach(s => { const m = PAY_METHODS.includes(s.paymentMethod) ? s.paymentMethod : 'Efectivo'; by[m] += cents(s.total); });
+      return { count: list.length, total: Object.values(by).reduce((a, v) => a + v, 0), by };
+    }
+    function closingMath(c, day) {
+      const sum = daySalesSummary(day);
+      const counted = DENOMS.reduce((a, d) => a + (Math.max(0, Math.round(Number(c.counts[d.k]) || 0)) * d.v), 0);
+      const expected = cents(c.float) + sum.by['Efectivo'] - cents(c.cashOut);
+      return { sum, counted, expected, diff: counted - expected };
+    }
+    function diffLabel(d) { return d === 0 ? 'Cuadra ✓' : (d > 0 ? 'Sobra ' : 'Falta ') + fmt(Math.abs(d) / 100); }
+
+    let cashRenderedDay = null;
+    function renderCash(force) {
+      const dateEl = document.getElementById('cash-date');
+      if (!dateEl) return;
+      if (!dateEl.value) dateEl.value = todayKey();
+      const day = dateEl.value, c = getClosing(day), closed = c.status === 'closed';
+      const panel = document.getElementById('panel-cash');
+      const focused = panel.contains(document.activeElement) && document.activeElement.classList.contains('cash-in');
+      if (force || cashRenderedDay !== day || !focused) {
+        document.getElementById('cash-float').value = c.float ? String(c.float) : '';
+        document.getElementById('cash-out').value = c.cashOut ? String(c.cashOut) : '';
+        document.getElementById('cash-note').value = c.note || '';
+        const row = d => `
+          <div class="cash-row">
+            <span class="cash-den">${d.l}</span>
+            <button type="button" class="btn btn-sm btn-outline" aria-label="Menos ${d.l}" onclick="stepCount('${d.k}',-1)" ${closed ? 'disabled' : ''}>−</button>
+            <input id="cnt-${d.k}" class="input cash-in cash-qty" type="text" inputmode="numeric" autocomplete="off" aria-label="Cantidad de ${d.l}" value="${Number(c.counts[d.k]) || ''}" placeholder="0" oninput="onCashInput()" ${closed ? 'disabled' : ''}>
+            <button type="button" class="btn btn-sm btn-outline" aria-label="Más ${d.l}" onclick="stepCount('${d.k}',1)" ${closed ? 'disabled' : ''}>+</button>
+            <span id="sub-${d.k}" class="cash-sub"></span>
+          </div>`;
+        document.getElementById('cash-bills').innerHTML = DENOMS.filter(d => d.t === 'b').map(row).join('') + '<div class="cash-row cash-tot"><span>Total billetes</span><span id="tot-b"></span></div>';
+        document.getElementById('cash-coins').innerHTML = DENOMS.filter(d => d.t === 'c').map(row).join('') + '<div class="cash-row cash-tot"><span>Total monedas</span><span id="tot-c"></span></div>';
+        ['cash-float', 'cash-out', 'cash-note'].forEach(id => { document.getElementById(id).disabled = closed; });
+        cashRenderedDay = day;
+      }
+      updateCashComputed();
+      renderCashHistory();
+    }
+    function updateCashComputed() {
+      const day = cashDay(), c = getClosing(day), m = closingMath(c, day), closed = c.status === 'closed';
+      let tb = 0, tc = 0;
+      DENOMS.forEach(d => {
+        const v = Math.max(0, Math.round(Number(c.counts[d.k]) || 0)) * d.v;
+        if (d.t === 'b') tb += v; else tc += v;
+        const el = document.getElementById('sub-' + d.k);
+        if (el) el.textContent = v ? fmt(v / 100) : '—';
+      });
+      const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setT('tot-b', fmt(tb / 100)); setT('tot-c', fmt(tc / 100));
+      document.getElementById('cash-day-kpis').innerHTML = `
+        <div class="kpi-box indigo"><p class="kpi-label">Ventas del día</p><p class="kpi-val">${fmt(m.sum.total / 100)}</p><p class="kpi-sub">${m.sum.count} ${m.sum.count === 1 ? 'ticket' : 'tickets'} · ${fmtDay(day)}</p></div>
+        ${PAY_METHODS.map(pm => `<div class="kpi-box ${pm === 'Efectivo' ? 'emerald' : ''}"><p class="kpi-label">${esc(pm)}</p><p class="kpi-val">${fmt(m.sum.by[pm] / 100)}</p></div>`).join('')}`;
+      const color = m.diff === 0 ? 'var(--emerald)' : (m.diff > 0 ? 'var(--amber)' : 'var(--rose)');
+      const line = (l, v, strong) => `<div style="display:flex;justify-content:space-between;gap:8px;${strong ? 'font-weight:800;' : ''}"><span>${l}</span><span>${v}</span></div>`;
+      document.getElementById('cash-result').innerHTML = `
+        ${line('Fondo inicial', fmt(cents(c.float) / 100))}
+        ${line('+ Ventas en efectivo', fmt(m.sum.by['Efectivo'] / 100))}
+        ${line('− Salidas de efectivo', fmt(cents(c.cashOut) / 100))}
+        <div style="border-top:1px solid var(--border);padding-top:6px;">${line('= Efectivo esperado', fmt(m.expected / 100), true)}</div>
+        ${line('Efectivo contado', fmt(m.counted / 100), true)}
+        <div style="font-size:20px;font-weight:900;color:${color};text-align:right;">${diffLabel(m.diff)}</div>
+        <div class="prod-meta">Efectivo ganado hoy (contado − fondo): <strong>${fmt((m.counted - cents(c.float)) / 100)}</strong>. Cobros digitales (Deuna!, transferencia, tarjeta): <strong>${fmt((m.sum.total - m.sum.by['Efectivo']) / 100)}</strong>.</div>`;
+      const st = document.getElementById('cash-status');
+      st.className = 'badge ' + (closed ? 'badge-emerald' : 'badge-slate');
+      st.textContent = closed ? `Cerrada ${c.closedAt ? fmtDateTime(c.closedAt).split(' ')[1] : ''}` : 'Abierta';
+      document.getElementById('cash-close-btn').textContent = closed ? '↺ Reabrir caja' : '✓ Cerrar caja del día';
+      document.getElementById('cash-close-btn').className = 'btn ' + (closed ? 'btn-outline' : 'btn-emerald');
+    }
+    function onCashInput() {
+      const day = cashDay(), c = getClosing(day);
+      if (c.status === 'closed') return;
+      c.float = Math.max(0, num(document.getElementById('cash-float').value));
+      c.cashOut = Math.max(0, num(document.getElementById('cash-out').value));
+      c.note = document.getElementById('cash-note').value;
+      DENOMS.forEach(d => { const el = document.getElementById('cnt-' + d.k); if (el) c.counts[d.k] = Math.max(0, Math.round(num(el.value))); });
+      updateCashComputed();
+      scheduleCashSave(day);
+    }
+    function stepCount(k, delta) {
+      const c = getClosing(cashDay());
+      if (c.status === 'closed') return;
+      c.counts[k] = Math.max(0, (Math.round(Number(c.counts[k]) || 0)) + delta);
+      const el = document.getElementById('cnt-' + k);
+      if (el) el.value = c.counts[k] || '';
+      updateCashComputed();
+      scheduleCashSave(cashDay());
+    }
+    function clearCashCount() {
+      const c = getClosing(cashDay());
+      if (c.status === 'closed') return showToast('Reabre la caja para modificarla', true);
+      c.counts = {};
+      renderCash(true);
+      scheduleCashSave(cashDay());
+    }
+    const cashTimers = {}, cashBusy = {}, cashDirty = {}, cashLastJSON = {};
+    function closingRecord(day) {
+      const c = getClosing(day), m = closingMath(c, day);
+      return Object.assign(clone(c), { expected: m.expected / 100, counted: m.counted / 100, diff: m.diff / 100, cashSales: m.sum.by['Efectivo'] / 100, daySales: m.sum.total / 100, updatedAt: new Date().toISOString() });
+    }
+    function scheduleCashSave(day) {
+      saveLocalOnly();
+      if (!DB) return;
+      cashDirty[day] = true;
+      clearTimeout(cashTimers[day]);
+      cashTimers[day] = setTimeout(() => flushCash(day), 700);
+    }
+    async function flushCash(day) {
+      if (!DB) return;
+      if (cashBusy[day]) { cashTimers[day] = setTimeout(() => flushCash(day), 400); return; }
+      const rec = closingRecord(day), j = JSON.stringify(Object.assign({}, rec, { updatedAt: '' }));
+      if (j === cashLastJSON[day]) { cashDirty[day] = false; return; }
+      cashBusy[day] = true;
+      try { await DB.doc('closings/' + day).set(rec); cashLastJSON[day] = j; state.closings[day].updatedAt = rec.updatedAt; }
+      catch (e) { showToast('No se pudo guardar el cierre en la nube', true); }
+      cashBusy[day] = false;
+      cashDirty[day] = false;
+      saveLocalOnly();
+    }
+    function toggleCloseDay() {
+      const day = cashDay(), c = getClosing(day);
+      if (c.status === 'closed') { c.status = 'open'; c.closedAt = null; showToast('Caja reabierta'); }
+      else {
+        onCashInput();
+        c.status = 'closed'; c.closedAt = new Date().toISOString();
+        showToast('Caja cerrada: ' + diffLabel(closingMath(c, day).diff));
+      }
+      renderCash(true);
+      scheduleCashSave(day);
+    }
+    function renderCashHistory() {
+      const el = document.getElementById('cash-history');
+      const days = new Set(Object.keys(state.closings).filter(k => { const c = state.closings[k]; return c.status === 'closed' || cents(c.float) || Object.values(c.counts || {}).some(Boolean); }));
+      state.sales.forEach(s => { if (!s.annulled) days.add(dayKey(s.date)); });
+      const list = [...days].filter(Boolean).sort().reverse();
+      if (!list.length) { el.innerHTML = '<div class="prod-meta" style="text-align:center;">Aún no hay días con ventas o cierres.</div>'; return; }
+      el.innerHTML = list.map(day => {
+        const c = state.closings[day] || { float: 0, cashOut: 0, counts: {}, status: 'open' };
+        const m = closingMath(c, day), closed = c.status === 'closed', counted = Object.values(c.counts || {}).some(Boolean);
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:10px;">
+            <div>
+              <strong>${fmtDay(day)}</strong>
+              <span class="badge ${closed ? 'badge-emerald' : 'badge-slate'}">${closed ? 'Cerrada' : 'Abierta'}</span>
+              <div class="prod-meta">Ventas ${fmt(m.sum.total / 100)} · Efectivo ${fmt(m.sum.by['Efectivo'] / 100)} · Contado ${counted ? fmt(m.counted / 100) : '—'}</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              ${counted ? `<strong style="color:${m.diff === 0 ? 'var(--emerald)' : (m.diff > 0 ? 'var(--amber)' : 'var(--rose)')};">${diffLabel(m.diff)}</strong>` : ''}
+              <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('cash-date').value='${day}';renderCash(true);window.scrollTo({top:0,behavior:'smooth'})">Ver</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+    function copyCashSummary() {
+      const day = cashDay(), c = getClosing(day), m = closingMath(c, day);
+      const detail = DENOMS.filter(d => Number(c.counts[d.k])).map(d => `${c.counts[d.k]} × ${d.l}${d.t === 'c' && d.k === 'c100' ? ' (moneda)' : ''}`).join(', ');
+      const text = [
+        `*Cierre de caja — ${state.catalogSettings.title || 'Feria de Renata'}*`,
+        `Día: ${fmtDay(day)}${c.status === 'closed' ? ' (cerrada)' : ' (abierta)'}`,
+        `Ventas: ${fmt(m.sum.total / 100)} en ${m.sum.count} tickets`,
+        PAY_METHODS.map(pm => `${pm}: ${fmt(m.sum.by[pm] / 100)}`).join(' · '),
+        `Fondo inicial: ${fmt(cents(c.float) / 100)}`,
+        `Salidas de efectivo: ${fmt(cents(c.cashOut) / 100)}`,
+        `Efectivo esperado: ${fmt(m.expected / 100)}`,
+        `Efectivo contado: ${fmt(m.counted / 100)}`,
+        `Resultado: ${diffLabel(m.diff)}`,
+        detail ? `Detalle: ${detail}` : '',
+        c.note ? `Nota: ${c.note}` : ''
+      ].filter(Boolean).join('\n');
+      copyText(text, 'Resumen del cierre copiado ✓');
+    }
+    function copyText(text, okMsg) {
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(ok ? okMsg : 'No se pudo copiar automáticamente', !ok);
+      };
+      try { navigator.clipboard.writeText(text).then(() => showToast(okMsg), fallback); } catch (e) { fallback(); }
     }
 
     /* ===================== 9. INDICADORES Y CIERRE ===================== */
@@ -1801,6 +2451,7 @@
               ${p.description ? `<p class="cat-desc">${esc(p.description)}</p>` : ''}
               ${(p.features || []).length ? `<ul class="feat">${p.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
               <div style="font-size:22px;font-weight:900;color:var(--primary);margin-top:auto;">${fmt(p.salePrice)}</div>
+              ${promoForProduct(p.id) ? `<span class="badge badge-amber" style="white-space:normal;align-self:flex-start;font-size:12px;">🏷️ Promo: ${esc(tiersText(promoForProduct(p.id)))}</span>` : ''}
               <div class="bc-wrap"><svg class="bc" data-code="${esc(barcodeValue(p))}" role="img" aria-label="Código de barras ${esc(barcodeValue(p))}"></svg><span class="bc-fallback">Cód. barras: ${esc(barcodeValue(p))}</span></div>
               <a href="${esc(href)}" target="_blank" rel="noopener" class="btn btn-emerald" style="width:100%;">💬 Pedir por WhatsApp</a>
             </div>
@@ -1852,7 +2503,7 @@
       const lines = [`*${s.title || 'Catálogo Feria de Renata'}*`, s.welcome || '', ''];
       state.products.forEach(p => {
         const avail = getAvailQty(p);
-        lines.push(`• *${p.name}* [${p.sku}] — *${fmt(p.salePrice)}* ${avail > 0 ? `(${avail} disp.)` : '*(AGOTADO)*'}`);
+        lines.push(`• *${p.name}* [${p.sku}] — *${fmt(p.salePrice)}* ${avail > 0 ? `(${avail} disp.)` : '*(AGOTADO)*'}${promoForProduct(p.id) ? ` · Promo ${tiersText(promoForProduct(p.id))}` : ''}`);
       });
       if (s.whatsapp) lines.push('', `Pedidos al WhatsApp: ${s.whatsapp}`);
       const text = lines.join('\n');
@@ -2026,6 +2677,8 @@
             doc.text(avail > 0 ? `Disponible (${avail})` : 'Agotado', rx + 30, ry + 0.5);
           }
           ry += 7;
+          const prm = promoForProduct(p.id);
+          if (prm) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); if (draw) { doc.setTextColor(180, 83, 9); doc.text(pdfText('Promo: ' + tiersText(prm)), rx, ry); } ry += 5; }
           if (p.description) {
             doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
             const dl = doc.splitTextToSize(pdfText(p.description), rw);
@@ -2123,11 +2776,11 @@
             const bc = barcodePng(barcodeValue(p));
             const msg = encodeURIComponent('Hola! Me interesa: ' + p.name + ' (' + fmt(p.salePrice) + ')');
             const avail = getAvailQty(p);
-            cards.push(`<div class="card"><div class="img-box">${main ? `<img id="m_${esc(p.id)}" src="${main}" alt="">` : '<span>Sin foto</span>'}</div>${thumbs.length ? `<div class="thumbs">${[main].concat(thumbs).filter(Boolean).map(t => `<img src="${t}" alt="" onclick="document.getElementById('m_${esc(p.id)}').src=this.src">`).join('')}</div>` : ''}<div class="body"><small>${esc(p.category)} · ${esc(p.sku)} · <b style="color:${avail > 0 ? '#059669' : '#e11d48'}">${avail > 0 ? `Disponible (${avail})` : 'Agotado'}</b></small><b class="nm">${esc(p.name)}</b>${p.description ? `<p>${esc(p.description)}</p>` : ''}${(p.features || []).length ? `<ul>${p.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<div class="price">${fmt(p.salePrice)}</div>${bc ? `<img class="bc" src="${bc.url}" alt="Código de barras ${esc(barcodeValue(p))}">` : `<small>Cód. barras: ${esc(barcodeValue(p))}</small>`}<a class="wa" target="_blank" href="https://wa.me/${wa}?text=${msg}">💬 Pedir por WhatsApp</a></div></div>`);
+            cards.push(`<div class="card"><div class="img-box">${main ? `<img id="m_${esc(p.id)}" src="${main}" alt="">` : '<span>Sin foto</span>'}</div>${thumbs.length ? `<div class="thumbs">${[main].concat(thumbs).filter(Boolean).map(t => `<img src="${t}" alt="" onclick="document.getElementById('m_${esc(p.id)}').src=this.src">`).join('')}</div>` : ''}<div class="body"><small>${esc(p.category)} · ${esc(p.sku)} · <b style="color:${avail > 0 ? '#059669' : '#e11d48'}">${avail > 0 ? `Disponible (${avail})` : 'Agotado'}</b></small><b class="nm">${esc(p.name)}</b>${p.description ? `<p>${esc(p.description)}</p>` : ''}${(p.features || []).length ? `<ul>${p.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<div class="price">${fmt(p.salePrice)}</div>${promoForProduct(p.id) ? `<span class="promo">Promo: ${esc(tiersText(promoForProduct(p.id)))}</span>` : ''}${bc ? `<img class="bc" src="${bc.url}" alt="Código de barras ${esc(barcodeValue(p))}">` : `<small>Cód. barras: ${esc(barcodeValue(p))}</small>`}<a class="wa" target="_blank" href="https://wa.me/${wa}?text=${msg}">💬 Pedir por WhatsApp</a></div></div>`);
           }
           sections.push(`<h2>${esc(cat)} <span>${items.length}</span></h2><div class="grid">${cards.join('')}</div>`);
         }
-        const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(s.title)}</title><style>body{margin:0;font-family:-apple-system,sans-serif;background:#f4f6f9;color:#111;padding:16px;}main{max-width:1040px;margin:0 auto;}h1{text-align:center;margin:0 0 6px;}.sub{text-align:center;color:#64748b;margin:0 0 18px;}h2{background:#1e1b4b;color:#fff;font-size:17px;padding:8px 14px;border-radius:10px;margin:22px 0 12px;display:flex;justify-content:space-between;}h2 span{font-weight:400;font-size:13px;}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;flex-direction:column;}.img-box{aspect-ratio:1/1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;}.img-box img{width:100%;height:100%;object-fit:cover;}.thumbs{display:flex;gap:6px;padding:8px 10px 0;overflow-x:auto;}.thumbs img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;flex:none;}.body{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1;}.body small{color:#64748b;}.body p{margin:0;font-size:13px;color:#475569;}.body ul{margin:0;padding-left:18px;font-size:12.5px;color:#334155;}.price{font-size:20px;font-weight:800;color:#4f46e5;margin-top:auto;}.bc{max-width:100%;height:auto;max-height:70px;align-self:center;}.wa{display:block;text-align:center;background:#059669;color:#fff;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;}</style></head><body><main><div style="width:96px;height:96px;margin:0 auto 8px">${logoSvgString()}</div><h1>${esc(s.title)}</h1><p class="sub">${esc(s.welcome)}</p>${sections.join('')}</main></body></html>`;
+        const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(s.title)}</title><style>body{margin:0;font-family:-apple-system,sans-serif;background:#f4f6f9;color:#111;padding:16px;}main{max-width:1040px;margin:0 auto;}h1{text-align:center;margin:0 0 6px;}.sub{text-align:center;color:#64748b;margin:0 0 18px;}h2{background:#1e1b4b;color:#fff;font-size:17px;padding:8px 14px;border-radius:10px;margin:22px 0 12px;display:flex;justify-content:space-between;}h2 span{font-weight:400;font-size:13px;}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;flex-direction:column;}.img-box{aspect-ratio:1/1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;}.img-box img{width:100%;height:100%;object-fit:cover;}.thumbs{display:flex;gap:6px;padding:8px 10px 0;overflow-x:auto;}.thumbs img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer;flex:none;}.body{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1;}.body small{color:#64748b;}.body p{margin:0;font-size:13px;color:#475569;}.body ul{margin:0;padding-left:18px;font-size:12.5px;color:#334155;}.price{font-size:20px;font-weight:800;color:#4f46e5;margin-top:auto;}.bc{max-width:100%;height:auto;max-height:70px;align-self:center;}.promo{align-self:flex-start;background:#fffbeb;color:#92400e;border:1px solid #fde68a;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700;}.wa{display:block;text-align:center;background:#059669;color:#fff;text-decoration:none;padding:10px;border-radius:10px;font-weight:700;}</style></head><body><main><div style="width:96px;height:96px;margin:0 auto 8px">${logoSvgString()}</div><h1>${esc(s.title)}</h1><p class="sub">${esc(s.welcome)}</p>${sections.join('')}</main></body></html>`;
         await saveFile('MiniCatalogo_Feria_Renata.html', html);
       } finally { busy(btn, false); }
     }
@@ -2336,6 +2989,7 @@
             oldExp.filter(id => !newE.has(id)).forEach(id => DB.doc('expenses/' + id).delete().catch(() => {}));
             state.sales.forEach(uploadSale);
             state.expenses.forEach(uploadExpense);
+            Object.keys(state.closings || {}).forEach(k => scheduleCashSave(k));
           }
           applyRemoteMedia();
           renderAll();
@@ -2356,7 +3010,7 @@
     function closeConfirmModal() { document.getElementById('confirm-modal').classList.remove('open'); }
 
     function resetApp() {
-      const sIds = state.sales.map(s => s.id), eIds = state.expenses.map(x => x.id);
+      const sIds = state.sales.map(s => s.id), eIds = state.expenses.map(x => x.id), cIds = Object.keys(state.closings || {});
       const keepMedia = {};
       INVOICE_KEYS.forEach(k => { if (state.media[k]) keepMedia[k] = state.media[k]; });
       state = getDefaultState();
@@ -2365,6 +3019,7 @@
       if (DB) {
         sIds.forEach(id => DB.doc('sales/' + id).delete().catch(() => {}));
         eIds.forEach(id => DB.doc('expenses/' + id).delete().catch(() => {}));
+        cIds.forEach(id => DB.doc('closings/' + id).delete().catch(() => {}));
       }
       saveStateLocal();
       renderAll();
@@ -2372,7 +3027,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeLightbox(); closeInvoiceModal(); closeProductModal(); closeConfirmModal(); }
+      if (e.key === 'Escape') { closeLightbox(); closeInvoiceModal(); closeProductModal(); closeConfirmModal(); closePromoEditor(); closeSaleEditor(); }
       if (document.getElementById('lightbox-modal').classList.contains('open')) {
         if (e.key === 'ArrowLeft') stepLightbox(-1);
         if (e.key === 'ArrowRight') stepLightbox(1);
@@ -2388,7 +3043,7 @@
     loadStateSync();
     let startTab = 'inventory';
     try { startTab = localStorage.getItem(LS_KEY + '_tab') || 'inventory'; } catch (e) {}
-    switchTab(['inventory', 'pos', 'reports', 'catalog', 'guide'].includes(startTab) ? startTab : 'inventory');
+    switchTab(['inventory', 'pos', 'cash', 'reports', 'catalog', 'guide'].includes(startTab) ? startTab : 'inventory');
     renderInvoiceButtons();
     loadAllMediaFromIDB();
     initCloud();
