@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Feria de Renata — Ventas</title>
-  <meta name="claude:search" content="Punto de venta para una feria escolar o navideña: inventario con fotos, carrito de cobro con métodos de pago y promociones por volumen, historial de ventas corregible, gastos y cierre de caja con conteo de billetes y monedas. Separa mercadería en consignación (liquidación y devolución al proveedor) de mercadería de compra propia. Incluye mini catálogo para clientes por categoría, con fichas de producto, varias fotos, código de barras, pedido por WhatsApp y exportación a PDF y una guía imprimible para registrar ventas a mano sin internet.">
+  <meta name="claude:search" content="Punto de venta para una feria escolar o navideña: inventario con fotos, carrito de cobro con métodos de pago y promociones por volumen, historial de ventas corregible, gastos, cierre de caja con conteo de billetes y monedas, y eventos (ferias) cerrados con su histórico de resultados. Separa mercadería en consignación (liquidación y devolución al proveedor) de mercadería de compra propia. Incluye mini catálogo para clientes por categoría, con fichas de producto, varias fotos, código de barras, pedido por WhatsApp y exportación a PDF y una guía imprimible para registrar ventas a mano sin internet.">
   <style>
     :root {
       color-scheme: light;
@@ -237,7 +237,7 @@
             <span id="sync-badge" class="sync-badge warn">Conectando…</span>
             <span id="media-count-badge" class="sync-badge">0 fotos/GIFs</span>
           </div>
-          <p class="brand-sub">Consignación (Kitton) &amp; Compra Propia (KALI S.A.S.)</p>
+          <p id="brand-sub" class="brand-sub"></p>
         </div>
       </div>
       <div class="header-actions">
@@ -246,7 +246,7 @@
           ⬆ Importar
           <input type="file" accept=".json,application/json" style="display:none;" onchange="importFullBackup(event)">
         </label>
-        <button class="btn btn-sm btn-rose" onclick="openConfirmModal('¿Reiniciar todos los datos?', 'Se restaurarán los 10 productos precargados de Kitton y KALI S.A.S. y se borrarán todas las ventas, gastos, cierres de caja y promociones, en todos los dispositivos.', resetApp)">↺ Reiniciar</button>
+        <button class="btn btn-sm btn-rose" onclick="openConfirmModal('¿Borrar las ventas del evento actual?', 'Se borrarán las ventas, gastos y cierres de caja del evento en curso, en todos los dispositivos. Los productos, promociones y eventos anteriores no se tocan. Para empezar una feria nueva guardando el histórico usa Eventos → Cerrar evento.', resetApp)">↺ Borrar ventas</button>
       </div>
     </div>
   </header>
@@ -257,8 +257,9 @@
       <button class="tab-btn" data-tab="pos" onclick="switchTab('pos')">2. Punto de Venta</button>
       <button class="tab-btn" data-tab="cash" onclick="switchTab('cash')">3. Cierre de Caja</button>
       <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">4. Indicadores</button>
-      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">5. Mini Catálogo</button>
-      <button class="tab-btn" data-tab="guide" onclick="switchTab('guide')">6. Guía Imprimible</button>
+      <button class="tab-btn" data-tab="events" onclick="switchTab('events')">5. Eventos</button>
+      <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">6. Mini Catálogo</button>
+      <button class="tab-btn" data-tab="guide" onclick="switchTab('guide')">7. Guía Imprimible</button>
     </div>
   </nav>
 
@@ -532,6 +533,37 @@
       </div>
     </section>
 
+    <!-- TAB EVENTOS -->
+    <section id="panel-events" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="badge badge-emerald">Evento en curso</span>
+            <h2 class="card-title" style="margin-top:4px;">🎪 <span id="ev-title"></span></h2>
+            <p id="ev-since" class="prod-meta"></p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="downloadEventCSV(evId())">⬇ Ventas CSV</button>
+            <button type="button" class="btn btn-emerald" onclick="openCloseEvent()">🏁 Cerrar evento y empezar uno nuevo</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <label class="label" for="ev-name">Nombre del evento</label>
+          <div style="display:flex;gap:6px;">
+            <input id="ev-name" class="input" type="text" placeholder="Ej. Feria Navideña del colegio">
+            <button type="button" class="btn btn-primary" onclick="renameEvent()">Guardar</button>
+          </div>
+          <div id="ev-kpis" class="grid-6" style="margin-top:12px;"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div><h2 class="card-title">🗂️ Eventos anteriores</h2><p class="prod-meta">Resultados guardados al cerrar cada evento. Las ventas originales quedan en la base, marcadas con su evento.</p></div>
+        </div>
+        <div id="ev-history" class="card-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </section>
+
     <!-- TAB 4 -->
     <section id="panel-catalog" class="tab-panel">
       <div class="presentation-exit card card-body">
@@ -775,6 +807,44 @@
     </div>
   </div>
 
+  <!-- MODAL CERRAR EVENTO -->
+  <div id="close-event-modal" class="modal-backdrop" onclick="closeCloseEvent()">
+    <div class="modal-box" style="max-width:760px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div><h3 id="ce-title" class="card-title">Cerrar evento</h3><p class="prod-meta">Se guarda el resumen en el histórico y los contadores vuelven a cero.</p></div>
+        <button class="btn btn-sm btn-outline" onclick="closeCloseEvent()" aria-label="Cerrar">✕</button>
+      </div>
+      <form onsubmit="confirmCloseEvent(event)" style="display:flex;flex-direction:column;overflow:hidden;">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div id="ce-summary" class="grid-6"></div>
+          <div id="ce-warn"></div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <p class="label" style="margin:0;">Inventario que pasa al nuevo evento</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="ceSelect('all')">Todo</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="ceSelect('own')">Solo compra propia</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="ceSelect('none')">Nada</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Producto</th><th class="text-center">Inicial</th><th class="text-center">Vend.</th><th class="text-center">Queda</th><th class="text-center">Pasa</th></tr></thead>
+                <tbody id="ce-carry"></tbody>
+              </table>
+            </div>
+            <p class="prod-meta" style="margin-top:6px;">Lo que no marques queda con stock 0 (por ejemplo, consignación devuelta a Kitton). Puedes poner más unidades si repusiste mercadería.</p>
+          </div>
+          <div><label class="label" for="ce-name">Nombre del nuevo evento *</label><input id="ce-name" class="input" required placeholder="Ej. Feria de Año Nuevo"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeCloseEvent()">Cancelar</button>
+          <button id="ce-submit" type="submit" class="btn btn-emerald">🏁 Guardar y empezar nuevo evento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- CONFIRM -->
   <div id="confirm-modal" class="modal-backdrop" onclick="closeConfirmModal()">
     <div class="modal-box" style="max-width:420px;" onclick="event.stopPropagation()">
@@ -843,7 +913,9 @@
         promoMediaIds: [],
         media: {}, // mediaId -> { assetId, isGif } (fotos guardadas en la nube del artefacto)
         promos: [],   // promociones por volumen
-        closings: {}, // cierres de caja por día (YYYY-MM-DD)
+        closings: {}, // cierres de caja (clave: día o evento__día)
+        event: null,  // evento en curso { id, name, startedAt }
+        eventsArchive: [], // eventos cerrados (resumen)
         catalogSettings: {
           title: 'Feria de Renata — Regalos & Detalles',
           whatsapp: '+593 99 000 0000',
@@ -889,13 +961,13 @@
     }
     function getSoldQty(prodId) {
       let t = 0;
-      for (const s of state.sales) { if (s.annulled) continue; for (const it of (s.items || [])) if (it.productId === prodId) t += Number(it.qty) || 0; }
+      for (const s of evSales()) { if (s.annulled) continue; for (const it of (s.items || [])) if (it.productId === prodId) t += Number(it.qty) || 0; }
       return t;
     }
     // Ingreso real (con descuentos prorrateados) por producto
     function getSoldRevenue(prodId) {
       let t = 0;
-      for (const s of state.sales) {
+      for (const s of evSales()) {
         if (s.annulled) continue;
         const sub = Number(s.subtotal) || 0, ratio = sub > 0 ? (Number(s.total) || 0) / sub : 1;
         for (const it of (s.items || [])) if (it.productId === prodId) t += it.lineTotal != null ? (Number(it.lineTotal) || 0) : (Number(it.unitPrice) || 0) * (Number(it.qty) || 0) * ratio;
@@ -937,6 +1009,8 @@
       if (!state.media || typeof state.media !== 'object') state.media = {};
       if (!Array.isArray(state.promos)) state.promos = [];
       if (!state.closings || typeof state.closings !== 'object' || Array.isArray(state.closings)) state.closings = {};
+      if (!Array.isArray(state.eventsArchive)) state.eventsArchive = [];
+      ensureEvent();
       if (!state.catalogSettings) state.catalogSettings = getDefaultState().catalogSettings;
       state.products.forEach(p => {
         if (!p.modality) p.modality = 'consignacion';
@@ -1018,7 +1092,7 @@
     }
 
     function configPayload() {
-      return { products: state.products, catalogSettings: state.catalogSettings, promoMediaIds: state.promoMediaIds, media: state.media, promos: state.promos };
+      return { products: state.products, catalogSettings: state.catalogSettings, promoMediaIds: state.promoMediaIds, media: state.media, promos: state.promos, event: state.event };
     }
     function scheduleConfigSave() {
       if (!DB) return;
@@ -1069,7 +1143,7 @@
       const remoteIds = new Set(remote.map(x => x.id));
       const pend = state[key].filter(x => x.pendingUpload && !remoteIds.has(x.id));
       state[key] = remote.concat(pend);
-      if (key === 'sales') state.sales.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      if (key === 'sales') { state.sales.sort((a, b) => String(b.date).localeCompare(String(a.date))); if (state.event && state.event.auto) ensureEvent(); }
       if (!fromCache) pend.forEach(uploader);
     }
 
@@ -1096,6 +1170,7 @@
           state.promoMediaIds = Array.isArray(d.promoMediaIds) ? d.promoMediaIds : [];
           state.media = (d.media && typeof d.media === 'object') ? d.media : {};
           state.promos = Array.isArray(d.promos) ? d.promos : [];
+          if (d.event && d.event.id) state.event = d.event;
           normalizeState();
           lastCfgJSON = JSON.stringify(configPayload());
           applyRemoteMedia();
@@ -1135,6 +1210,17 @@
         state.closings = next;
         saveLocalOnly();
         renderCash();
+      }, () => {});
+
+      DB.collection('events').onSnapshot(qs => {
+        const fromCache = !!(qs.metadata && qs.metadata.fromCache);
+        const remote = (qs.docs || []).map(d => clone(d.data())).filter(a => a && a.id);
+        const ids = new Set(remote.map(a => a.id));
+        const localOnly = (state.eventsArchive || []).filter(a => !ids.has(a.id));
+        if (!fromCache) localOnly.forEach(a => DB.doc('events/' + a.id).set(a).catch(() => {}));
+        state.eventsArchive = remote.concat(localOnly);
+        saveLocalOnly();
+        renderEvents();
       }, () => {});
 
       DB.collection('expenses').onSnapshot(qs => {
@@ -1265,6 +1351,7 @@
       if (tab === 'inventory') renderInventory();
       if (tab === 'pos') renderPOS();
       if (tab === 'cash') renderCash(true);
+      if (tab === 'events') renderEvents();
       if (tab === 'reports') renderReports();
       if (tab === 'catalog') renderCatalog();
       if (tab === 'guide') renderGuide();
@@ -1272,7 +1359,7 @@
       try { localStorage.setItem(LS_KEY + '_tab', tab); } catch (e) {}
     }
     function renderAll() {
-      [renderInvoiceButtons, renderPromos, renderInventory, renderPOS, renderCash, renderReports, renderCatalog, renderGuide].forEach(fn => {
+      [renderInvoiceButtons, renderPromos, renderInventory, renderPOS, renderCash, renderReports, renderEvents, renderCatalog, renderGuide].forEach(fn => {
         try { fn(); } catch (e) { console.warn(fn.name, e); }
       });
       hydrateVisibleImages();
@@ -1632,6 +1719,7 @@
         date: new Date().toISOString(),
         items, subtotal: res.subtotal, discount: res.totalDiscount, promoDiscount: res.promoDiscount, total: res.total,
         promos: res.applied,
+        eventId: evId(),
         paymentMethod: document.getElementById('cart-payment').value || 'Efectivo',
         note: (document.getElementById('cart-note').value || '').trim(),
         annulled: false,
@@ -1669,13 +1757,13 @@
     }
     function renderSalesHistory() {
       const listEl = document.getElementById('sales-history');
-      const active = state.sales.filter(s => !s.annulled).length;
+      const evList = evSales(), active = evList.filter(s => !s.annulled).length;
       document.getElementById('sales-count-badge').textContent = `${active} ${active === 1 ? 'venta' : 'ventas'}`;
-      if (!state.sales.length) {
-        listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:12px;">Aún no se han registrado ventas.</div>';
+      if (!evList.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:12px;">Aún no hay ventas en este evento.</div>';
         return;
       }
-      listEl.innerHTML = state.sales.map(s => {
+      listEl.innerHTML = evList.map(s => {
         const summary = (s.items || []).map(i => `${i.qty}× ${esc(i.name)}`).join(', ');
         return `
           <div style="padding:10px;border:1px solid var(--border);border-radius:10px;background:${s.annulled ? '#fff1f2' : '#fff'};opacity:${s.annulled ? '0.72' : '1'};">
@@ -1698,6 +1786,156 @@
             <div class="prod-meta" style="margin-top:2px;">${fmtDateTime(s.date)}${s.note ? ' · ' + esc(s.note) : ''}</div>
           </div>`;
       }).join('');
+    }
+
+    /* ===================== EVENTOS (FERIAS) ===================== */
+    const LEGACY_EV = 'ev_legacy';
+    const evId = () => (state.event && state.event.id) || LEGACY_EV;
+    const inEv = (x, id) => !!x && (x.eventId || LEGACY_EV) === (id || evId());
+    const evSales = (id) => state.sales.filter(s => inEv(s, id));
+    const evExpenses = (id) => state.expenses.filter(e => inEv(e, id));
+    const closingKey = (day, id) => { id = id || evId(); return id === LEGACY_EV ? day : `${id}__${day}`; };
+    function ensureEvent() {
+      if (state.event && state.event.id && !state.event.auto) return;
+      const first = state.sales.filter(s => inEv(s, LEGACY_EV)).map(s => s.date).sort()[0];
+      if (state.event && state.event.id && state.event.id !== LEGACY_EV) return;
+      state.event = { id: LEGACY_EV, name: first ? `Feria del ${fmtDay(dayKey(first))}` : 'Mi primera feria', startedAt: first || new Date().toISOString(), auto: true };
+    }
+    const slugify = (t) => String(t || 'evento').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'evento';
+    function renameEvent() {
+      const el = document.getElementById('ev-name'), name = (el.value || '').trim();
+      if (!name) return showToast('El nombre no puede quedar vacío', true);
+      state.event.name = name;
+      delete state.event.auto;
+      saveStateLocal();
+      renderAll();
+      showToast('Nombre del evento guardado ✓');
+    }
+    function renderEvents() {
+      const ev = state.event;
+      const sub = document.getElementById('brand-sub');
+      if (sub) sub.textContent = '🎪 ' + (ev ? ev.name : '');
+      const titleEl = document.getElementById('ev-title');
+      if (!titleEl) return;
+      const S = computeSummary();
+      titleEl.textContent = ev.name;
+      document.getElementById('ev-since').textContent = `Desde ${fmtDay(dayKey(ev.startedAt))} · ${S.tickets} ${S.tickets === 1 ? 'ticket' : 'tickets'} · ${S.units} u. vendidas`;
+      const nameEl = document.getElementById('ev-name');
+      if (document.activeElement !== nameEl) nameEl.value = ev.name;
+      document.getElementById('ev-kpis').innerHTML = summaryBoxes(S).map(b => `<div class="kpi-box"><p class="kpi-label">${esc(b.l)}</p><p class="kpi-val" style="color:${b.c};">${money(b.v)}</p><p class="kpi-sub">${esc(b.sub)}</p></div>`).join('');
+      const list = (state.eventsArchive || []).slice().sort((a, b) => String(b.endedAt).localeCompare(String(a.endedAt)));
+      const hist = document.getElementById('ev-history');
+      if (!list.length) { hist.innerHTML = '<div class="prod-meta" style="text-align:center;">Todavía no has cerrado ningún evento.</div>'; return; }
+      hist.innerHTML = list.map(a => {
+        const S2 = a.summary || {}, id = esc(a.id), open = evOpen.has(a.id);
+        const carried = (a.carry || []).filter(c => c.qty > 0);
+        return `
+          <div style="border:1px solid var(--border);border-radius:12px;padding:12px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start;">
+              <div>
+                <strong style="font-size:15px;">${esc(a.name)}</strong>
+                <div class="prod-meta">${fmtDay(dayKey(a.startedAt))} – ${fmtDay(dayKey(a.endedAt))} · ${S2.tickets || 0} tickets · ${S2.units || 0} u.</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-emerald" onclick="downloadEventPDF('${id}', this)">📄 Liquidación PDF</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="downloadEventCSV('${id}')">⬇ Ventas CSV</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="toggleEventDetail('${id}')">${open ? 'Ocultar' : 'Ver'}</button>
+              </div>
+            </div>
+            <div class="prod-meta" style="margin-top:6px;font-size:12.5px;">Vendido <strong>${money(S2.sales)}</strong> · Ganancia neta <strong style="color:${(S2.net || 0) >= 0 ? 'var(--emerald)' : 'var(--rose)'};">${money(S2.net)}</strong> · Pago Kitton ${money(S2.kitton)} · En caja ${money(S2.cash)}</div>
+            ${open ? `
+              <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
+                <div class="grid-6">${summaryBoxes(S2).map(b => `<div class="kpi-box"><p class="kpi-label">${esc(b.l)}</p><p class="kpi-val" style="color:${b.c};">${money(b.v)}</p><p class="kpi-sub">${esc(b.sub)}</p></div>`).join('')}</div>
+                <div class="prod-meta">Cobros: ${PAY_METHODS.map(m => `${esc(m)} ${money((S2.pay || {})[m] || 0)}`).join(' · ')}</div>
+                <div class="prod-meta">Cierres de caja: ${(a.closings || []).length ? a.closings.map(c => `${fmtDay(c.date)} ${c.status === 'closed' ? '✓' : '(abierta)'} ${diffWord(c.diff || 0)}`).join(' · ') : 'ninguno'}</div>
+                <div class="prod-meta">Inventario pasado al siguiente evento: ${carried.length ? carried.map(c => `${esc(c.name)} (${c.qty})`).join(', ') : 'nada'}</div>
+              </div>` : ''}
+          </div>`;
+      }).join('');
+    }
+    const evOpen = new Set();
+    function toggleEventDetail(id) { if (evOpen.has(id)) evOpen.delete(id); else evOpen.add(id); renderEvents(); }
+    function plainSummary(S) {
+      const strip = r => Object.assign({}, r, { p: { id: r.p.id, sku: r.p.sku, name: r.p.name, supplier: r.p.supplier || '' } });
+      return clone(Object.assign({}, S, { cons: S.cons.map(strip), own: S.own.map(strip) }));
+    }
+    function openCloseEvent() {
+      const S = computeSummary();
+      document.getElementById('ce-title').textContent = `Cerrar evento: ${state.event.name}`;
+      document.getElementById('ce-summary').innerHTML = summaryBoxes(S).map(b => `<div class="kpi-box"><p class="kpi-label">${esc(b.l)}</p><p class="kpi-val" style="color:${b.c};font-size:17px;">${money(b.v)}</p></div>`).join('');
+      const warns = [];
+      const openDays = [...new Set(evSales().filter(s => !s.annulled).map(s => dayKey(s.date)))].filter(d => { const c = state.closings[closingKey(d)]; return !c || c.status !== 'closed'; });
+      if (openDays.length) warns.push(`Días sin cierre de caja: ${openDays.map(fmtDay).join(', ')}. Puedes cerrar igual; quedará registrado así.`);
+      const pend = evSales().filter(s => s.pendingUpload).length;
+      if (pend) warns.push(`${pend} venta(s) todavía no se subieron a la nube. Espera a que diga "Nube ✓" antes de cerrar.`);
+      if (cart.length) warns.push('Hay productos en el carrito sin cobrar: se vaciará.');
+      document.getElementById('ce-warn').innerHTML = warns.map(w => `<div style="background:var(--amber-bg);border:1px solid var(--amber-border);color:#78350f;border-radius:10px;padding:8px 10px;font-size:12.5px;">⚠️ ${esc(w)}</div>`).join('');
+      document.getElementById('ce-carry').innerHTML = state.products.map(p => {
+        const left = getAvailQty(p), pid = esc(p.id);
+        return `<tr>
+          <td><label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" class="ce-chk" data-id="${pid}" ${left > 0 ? 'checked' : ''} style="width:18px;height:18px;flex:none;"><span>#${shortNumOf(p)} ${esc(p.name)}<span class="prod-meta" style="display:block;">${isOwnProduct(p) ? 'Compra propia' : 'Consignación'}</span></span></label></td>
+          <td class="text-center">${Number(p.initialQty) || 0}</td><td class="text-center">${getSoldQty(p.id)}</td><td class="text-center"><strong>${left}</strong></td>
+          <td class="text-center"><input class="input ce-qty" data-id="${pid}" type="text" inputmode="numeric" autocomplete="off" value="${left}" aria-label="Unidades que pasan" style="width:64px;text-align:center;"></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('ce-name').value = '';
+      document.getElementById('close-event-modal').classList.add('open');
+    }
+    function closeCloseEvent() { document.getElementById('close-event-modal').classList.remove('open'); }
+    function ceSelect(mode) {
+      document.querySelectorAll('.ce-chk').forEach(ch => {
+        const p = state.products.find(x => x.id === ch.dataset.id), left = p ? getAvailQty(p) : 0;
+        ch.checked = mode === 'all' ? left > 0 : (mode === 'own' ? !!p && isOwnProduct(p) && left > 0 : false);
+      });
+    }
+    async function confirmCloseEvent(e) {
+      e.preventDefault();
+      const name = document.getElementById('ce-name').value.trim();
+      if (!name) return showToast('Ponle nombre al nuevo evento', true);
+      const btn = document.getElementById('ce-submit');
+      const carry = state.products.map(p => {
+        const ch = [...document.querySelectorAll('.ce-chk')].find(x => x.dataset.id === p.id);
+        const q = [...document.querySelectorAll('.ce-qty')].find(x => x.dataset.id === p.id);
+        const left = getAvailQty(p);
+        return { id: p.id, sku: p.sku, name: p.name, left, qty: ch && ch.checked ? Math.max(0, Math.round(num(q && q.value))) : 0 };
+      });
+      const S = computeSummary(), old = clone(state.event), now = new Date().toISOString();
+      const closings = Object.values(state.closings).filter(c => inEv(c, old.id)).map(c => {
+        const m = closingMath(c, c.date);
+        return { date: c.date, status: c.status, float: c.float || 0, cashOut: c.cashOut || 0, counted: m.counted / 100, expected: m.expected / 100, diff: m.diff / 100 };
+      }).filter(c => c.status === 'closed' || c.counted || c.float).sort((a, b) => a.date.localeCompare(b.date));
+      const archive = { id: old.id, name: old.name, startedAt: old.startedAt, endedAt: now, summary: plainSummary(S), closings, carry };
+      busy(btn, true, '⏳ Guardando...');
+      try { if (DB) await DB.doc('events/' + old.id).set(archive); }
+      catch (err) { busy(btn, false); return showToast('No se pudo guardar el evento en la nube. No se cambió nada; intenta de nuevo.', true); }
+      state.eventsArchive = (state.eventsArchive || []).filter(x => x.id !== old.id).concat(archive);
+      carry.forEach(c => { const p = state.products.find(x => x.id === c.id); if (p) p.initialQty = c.qty; });
+      state.event = { id: 'ev_' + Date.now(), name, startedAt: now };
+      cart = [];
+      saveStateLocal();
+      if (DB) { clearTimeout(cfgTimer); await flushConfig(); }
+      busy(btn, false);
+      closeCloseEvent();
+      renderAll();
+      switchTab('events');
+      showToast(`"${old.name}" guardado en el histórico. Empezó "${name}" ✓`);
+    }
+    async function downloadEventPDF(id, btn) {
+      const a = (state.eventsArchive || []).find(x => x.id === id);
+      if (!a) return showToast('Evento no encontrado', true);
+      await downloadLiquidationPDF(btn, a.summary, a);
+    }
+    async function downloadEventCSV(id) {
+      const name = id === evId() ? state.event.name : ((state.eventsArchive || []).find(x => x.id === id) || {}).name || 'evento';
+      const dec = v => (Number(v) || 0).toFixed(2).replace('.', ',');
+      const rows = [['Evento', 'Fecha', 'Hora', 'Venta', 'Producto', 'SKU', 'Cantidad', 'Precio lista', 'Cobrado linea', 'Total venta', 'Metodo', 'Promo', 'Corregida', 'Anulada']];
+      state.sales.filter(s => inEv(s, id)).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(s => (s.items || []).forEach(it => rows.push([
+        name, fmtDay(dayKey(s.date)), timeOf(s.date), s.id, it.name, it.sku, it.qty, dec(it.unitPrice), dec(itemCharged(s, it)), dec(s.total),
+        s.paymentMethod || 'Efectivo', it.promo || '', (s.edits || []).length ? 'si' : '', s.annulled ? 'si' : ''
+      ])));
+      if (rows.length === 1) return showToast('Este evento no tiene ventas', true);
+      const csv = '﻿' + rows.map(r => r.map(v => { const t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';')).join('\r\n');
+      await saveFile(`Ventas_${slugify(name)}.csv`, csv);
     }
 
     /* ===================== PROMOCIONES POR VOLUMEN ===================== */
@@ -1976,17 +2214,18 @@
     function fmtDay(k) { const [y, m, d] = String(k).split('-'); return d && m ? `${d}/${m}/${y}` : k; }
     function cashDay() { const el = document.getElementById('cash-date'); return (el && el.value) || todayKey(); }
     function getClosing(day) {
-      if (!state.closings[day]) state.closings[day] = { id: day, date: day, float: 0, cashOut: 0, note: '', counts: {}, status: 'open' };
-      return state.closings[day];
+      const k = closingKey(day);
+      if (!state.closings[k]) state.closings[k] = { id: k, date: day, eventId: evId(), float: 0, cashOut: 0, note: '', counts: {}, status: 'open' };
+      return state.closings[k];
     }
-    function daySalesSummary(day) {
-      const list = state.sales.filter(s => !s.annulled && dayKey(s.date) === day);
+    function daySalesSummary(day, ev) {
+      const list = evSales(ev).filter(s => !s.annulled && dayKey(s.date) === day);
       const by = {}; PAY_METHODS.forEach(m => { by[m] = 0; });
       list.forEach(s => { const m = PAY_METHODS.includes(s.paymentMethod) ? s.paymentMethod : 'Efectivo'; by[m] += cents(s.total); });
       return { count: list.length, total: Object.values(by).reduce((a, v) => a + v, 0), by };
     }
     function closingMath(c, day) {
-      const sum = daySalesSummary(day);
+      const sum = daySalesSummary(day, c.eventId || LEGACY_EV);
       const counted = DENOMS.reduce((a, d) => a + (Math.max(0, Math.round(Number(c.counts[d.k]) || 0)) * d.v), 0);
       const expected = cents(c.float) + sum.by['Efectivo'] - cents(c.cashOut);
       return { sum, counted, expected, diff: counted - expected };
@@ -2059,7 +2298,7 @@
       c.note = document.getElementById('cash-note').value;
       DENOMS.forEach(d => { const el = document.getElementById('cnt-' + d.k); if (el) c.counts[d.k] = Math.max(0, Math.round(num(el.value))); });
       updateCashComputed();
-      scheduleCashSave(day);
+      scheduleCashSave(closingKey(day));
     }
     function stepCount(k, delta) {
       const c = getClosing(cashDay());
@@ -2068,18 +2307,18 @@
       const el = document.getElementById('cnt-' + k);
       if (el) el.value = c.counts[k] || '';
       updateCashComputed();
-      scheduleCashSave(cashDay());
+      scheduleCashSave(closingKey(cashDay()));
     }
     function clearCashCount() {
       const c = getClosing(cashDay());
       if (c.status === 'closed') return showToast('Reabre la caja para modificarla', true);
       c.counts = {};
       renderCash(true);
-      scheduleCashSave(cashDay());
+      scheduleCashSave(closingKey(cashDay()));
     }
     const cashTimers = {}, cashBusy = {}, cashDirty = {}, cashLastJSON = {};
-    function closingRecord(day) {
-      const c = getClosing(day), m = closingMath(c, day);
+    function closingRecord(key) {
+      const c = state.closings[key], m = closingMath(c, c.date);
       return Object.assign(clone(c), { expected: m.expected / 100, counted: m.counted / 100, diff: m.diff / 100, cashSales: m.sum.by['Efectivo'] / 100, daySales: m.sum.total / 100, updatedAt: new Date().toISOString() });
     }
     function scheduleCashSave(day) {
@@ -2110,16 +2349,16 @@
         showToast('Caja cerrada: ' + diffLabel(closingMath(c, day).diff));
       }
       renderCash(true);
-      scheduleCashSave(day);
+      scheduleCashSave(closingKey(day));
     }
     function renderCashHistory() {
       const el = document.getElementById('cash-history');
-      const days = new Set(Object.keys(state.closings).filter(k => { const c = state.closings[k]; return c.status === 'closed' || cents(c.float) || Object.values(c.counts || {}).some(Boolean); }));
-      state.sales.forEach(s => { if (!s.annulled) days.add(dayKey(s.date)); });
+      const days = new Set(Object.values(state.closings).filter(c => inEv(c) && (c.status === 'closed' || cents(c.float) || Object.values(c.counts || {}).some(Boolean))).map(c => c.date));
+      evSales().forEach(s => { if (!s.annulled) days.add(dayKey(s.date)); });
       const list = [...days].filter(Boolean).sort().reverse();
       if (!list.length) { el.innerHTML = '<div class="prod-meta" style="text-align:center;">Aún no hay días con ventas o cierres.</div>'; return; }
       el.innerHTML = list.map(day => {
-        const c = state.closings[day] || { float: 0, cashOut: 0, counts: {}, status: 'open' };
+        const c = state.closings[closingKey(day)] || { float: 0, cashOut: 0, counts: {}, status: 'open', eventId: evId() };
         const m = closingMath(c, day), closed = c.status === 'closed', counted = Object.values(c.counts || {}).some(Boolean);
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:10px;">
@@ -2171,7 +2410,7 @@
       const descEl = document.getElementById('exp-desc'), amtEl = document.getElementById('exp-amt');
       const desc = (descEl.value || '').trim(), amount = num(amtEl.value);
       if (!desc || amount <= 0) return showToast('Ingresa descripción y monto válido', true);
-      const ex = { id: 'exp_' + Date.now(), desc, amount, date: new Date().toISOString(), pendingUpload: true };
+      const ex = { id: 'exp_' + Date.now(), desc, amount, date: new Date().toISOString(), eventId: evId(), pendingUpload: true };
       state.expenses.push(ex);
       descEl.value = ''; amtEl.value = '';
       saveLocalOnly();
@@ -2206,9 +2445,10 @@
         </div>`).join('');
 
       const expEl = document.getElementById('expenses-list');
-      expEl.innerHTML = !state.expenses.length
+      const evExp = evExpenses();
+      expEl.innerHTML = !evExp.length
         ? '<div class="prod-meta" style="text-align:center;padding:8px;">Sin gastos fijos registrados.</div>'
-        : state.expenses.map(e => `
+        : evExp.map(e => `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--border);">
             <span>${esc(e.desc)}</span>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -2305,7 +2545,7 @@
     /* ===================== RESUMEN DE LIQUIDACIÓN (pantalla + PDF + HTML) ===================== */
     // Costos al costo real actual de cada producto; ingresos = lo cobrado (con promos, descuentos y correcciones)
     function computeSummary() {
-      const valid = state.sales.filter(s => !s.annulled);
+      const valid = evSales().filter(s => !s.annulled);
       const byId = new Map(state.products.map(p => [p.id, p]));
       let sales = 0, units = 0, cogsCons = 0, cogsOwn = 0, revCons = 0, revOwn = 0;
       const pay = {}; PAY_METHODS.forEach(m => { pay[m] = 0; });
@@ -2330,8 +2570,10 @@
         return { p, bought, sold, stock, cost, inv: bought * cost, stockVal: stock * cost, stockPvp: stock * (Number(p.salePrice) || 0), rev, prof: rev - sold * cost };
       });
       const sum = (arr, k) => arr.reduce((a, x) => a + x[k], 0);
-      const expenses = state.expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const expList = evExpenses().map(e => ({ desc: e.desc, amount: Number(e.amount) || 0 }));
+      const expenses = expList.reduce((a, e) => a + e.amount, 0);
       const S = {
+        expenseList: expList,
         sales, tickets: valid.length, units, pay, revCons, revOwn, cogsCons, cogsOwn, expenses,
         cons, own,
         kitton: sum(cons, 'pay'), consSold: sum(cons, 'sold'), consRec: sum(cons, 'rec'), returned: sum(cons, 'retVal'), retUnits: sum(cons, 'ret'),
@@ -2366,7 +2608,7 @@
         ['(=) Ganancia de la venta (bruta)', S.gross, 'h'],
         ['(-) Gastos de la feria', -S.expenses, '']
       ];
-      state.expenses.forEach(e => rows.push([`   ${e.desc}`, -(Number(e.amount) || 0), 's']));
+      (S.expenseList || []).forEach(e => rows.push([`   ${e.desc}`, -(Number(e.amount) || 0), 's']));
       rows.push(['(=) GANANCIA NETA', S.net, 'h']);
       return rows;
     }
@@ -2396,13 +2638,13 @@
     /* ---------- Imprimir cierre de caja (PDF / HTML) ---------- */
     function cashReportData(day) {
       const c = getClosing(day), m = closingMath(c, day);
-      const sales = state.sales.filter(s => !s.annulled && dayKey(s.date) === day).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const sales = evSales().filter(s => !s.annulled && dayKey(s.date) === day).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
       const byMethod = PAY_METHODS.map(pm => {
         const l = sales.filter(s => (PAY_METHODS.includes(s.paymentMethod) ? s.paymentMethod : 'Efectivo') === pm);
         return { pm, n: l.length, amt: l.reduce((a, s) => a + (Number(s.total) || 0), 0) };
       });
       const counts = DENOMS.map(d => { const q = Math.max(0, Math.round(Number(c.counts[d.k]) || 0)); return { d, q, v: q * d.v / 100 }; });
-      const annulled = state.sales.filter(s => s.annulled && dayKey(s.date) === day).length;
+      const annulled = evSales().filter(s => s.annulled && dayKey(s.date) === day).length;
       return { c, m, sales, byMethod, counts, annulled,
         bills: counts.filter(x => x.d.t === 'b').reduce((a, x) => a + x.v, 0), coins: counts.filter(x => x.d.t === 'c').reduce((a, x) => a + x.v, 0) };
     }
@@ -2424,7 +2666,7 @@
         doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
         doc.text(pdfText(`CIERRE DE CAJA - ${fmtDay(day)}`), TX, 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
-        doc.text(pdfText(`${state.catalogSettings.title || 'Feria de Renata'}`), TX, 18.5);
+        doc.text(pdfText(`Evento: ${state.event.name}`), TX, 18.5);
         doc.text(pdfText(`Estado: ${c.status === 'closed' ? 'Cerrada' + (c.closedAt ? ' a las ' + timeOf(c.closedAt) : '') : 'Abierta (borrador)'} · Impreso: ${new Date().toLocaleString('es-EC')}`), TX, 24);
         let y = 36;
 
@@ -2611,12 +2853,14 @@
       await saveFile(`Cierre_Caja_${day}.html`, html);
     }
 
-    async function downloadLiquidationPDF(btn) {
+    async function downloadLiquidationPDF(btn, S0, meta) {
       busy(btn, true);
+      const evName = meta ? meta.name : state.event.name;
+      const evPeriod = meta ? `${fmtDay(dayKey(meta.startedAt))} - ${fmtDay(dayKey(meta.endedAt))}` : `desde ${fmtDay(dayKey(state.event.startedAt))}`;
       try {
         const jsPDF = await loadJsPDF();
         const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-        const S = computeSummary(), M = 12, W = 186, BOTTOM = 282;
+        const S = S0 || computeSummary(), M = 12, W = 186, BOTTOM = 282;
         const logo = await logoPng(240);
         doc.setFillColor(15, 23, 42); doc.rect(0, 0, 210, 30, 'F');
         if (logo) { try { doc.addImage(logo, 'PNG', M, 4, 22, 22); } catch (e) {} }
@@ -2625,7 +2869,7 @@
         doc.text(pdfText('LIQUIDACIÓN Y RESUMEN DE LA FERIA'), TX, 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
         doc.text(pdfText('Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026'), TX, 18.5);
-        doc.text(pdfText(`${state.catalogSettings.title || 'Feria de Renata'} · Generado: ${new Date().toLocaleString('es-EC')}`), TX, 24);
+        doc.text(pdfText(`Evento: ${evName} (${evPeriod}) · Generado: ${new Date().toLocaleString('es-EC')}`), TX, 24);
         let y = 36;
 
         // Resumen: 6 cifras
@@ -2712,15 +2956,16 @@
           doc.text(pdfText('Costos = costo real con descuento e IVA de factura. Ventas = lo cobrado, con promociones, descuentos y correcciones.'), M, 291);
           doc.text(`${i}/${pages}`, M + W, 291, { align: 'right' });
         }
-        await saveFile('Liquidacion_Feria_Renata.pdf', doc.output('blob'));
+        await saveFile(`Liquidacion_${slugify(evName)}.pdf`, doc.output('blob'));
       } catch (e) {
         console.error(e);
         showToast('Sin conexión para PDF; descargando HTML...');
-        await downloadLiquidationHTML();
+        await downloadLiquidationHTML(S0, meta);
       } finally { busy(btn, false); }
     }
-    async function downloadLiquidationHTML() {
-      const S = computeSummary();
+    async function downloadLiquidationHTML(S0, meta) {
+      const S = (S0 && S0.cons) ? S0 : computeSummary();
+      const evName = meta ? meta.name : state.event.name;
       const tr = (cells, tag = 'td') => `<tr>${cells.map((c, i) => `<${tag}${i >= 2 ? ' class="r"' : ''}>${esc(c)}</${tag}>`).join('')}</tr>`;
       const st = rows => rows.map(([l, v, s]) => `<tr class="${s}"><td>${esc(l)}</td><td class="r">${v == null ? '' : money(v)}</td></tr>`).join('');
       const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Liquidación — Feria de Renata</title><style>
@@ -2734,7 +2979,7 @@
         button{padding:8px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:700;} @media print{button{display:none}}
       </style></head><body><button onclick="window.print()">Imprimir</button>
         <h1>Liquidación y resumen de la feria</h1>
-        <p class="sub">Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026 · Generado: ${esc(new Date().toLocaleString('es-EC'))}</p>
+        <p class="sub">Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026 · Evento: ${esc(evName)} · Generado: ${esc(new Date().toLocaleString('es-EC'))}</p>
         <div class="grid">${summaryBoxes(S).map(b => `<div class="box"><span>${esc(b.l)}</span><b style="color:${b.c}">${money(b.v)}</b><small>${esc(b.sub)}</small></div>`).join('')}</div>
         <div class="cash"><b>Resultado en caja: ${money(S.cash)}</b> = vendido ${money(S.sales)} − Kitton ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}</div>
         <h2>1. Consignación — Kitton Home Center</h2>
@@ -2745,7 +2990,7 @@
         <p class="sub" style="margin-top:6px;">Cobros por método: ${PAY_METHODS.map(m => `${esc(m)} ${money(S.pay[m])}`).join(' · ')}</p>
         <h2>4. Conciliación con la caja</h2><table><tbody>${st(cashStatement(S))}</tbody></table>
       </body></html>`;
-      await saveFile('Liquidacion_Feria_Renata.html', html);
+      await saveFile(`Liquidacion_${slugify(evName)}.html`, html);
     }
 
     /* ===================== 11. MINI CATÁLOGO ===================== */
@@ -3380,6 +3625,7 @@
             state.sales.forEach(uploadSale);
             state.expenses.forEach(uploadExpense);
             Object.keys(state.closings || {}).forEach(k => scheduleCashSave(k));
+            (state.eventsArchive || []).forEach(a => DB.doc('events/' + a.id).set(a).catch(() => {}));
           }
           applyRemoteMedia();
           renderAll();
@@ -3400,24 +3646,24 @@
     function closeConfirmModal() { document.getElementById('confirm-modal').classList.remove('open'); }
 
     function resetApp() {
-      const sIds = state.sales.map(s => s.id), eIds = state.expenses.map(x => x.id), cIds = Object.keys(state.closings || {});
-      const keepMedia = {};
-      INVOICE_KEYS.forEach(k => { if (state.media[k]) keepMedia[k] = state.media[k]; });
-      state = getDefaultState();
-      state.media = keepMedia;
+      const id = evId();
+      const sIds = evSales().map(x => x.id), eIds = evExpenses().map(x => x.id), cIds = Object.keys(state.closings).filter(k => inEv(state.closings[k], id));
+      state.sales = state.sales.filter(x => !inEv(x, id));
+      state.expenses = state.expenses.filter(x => !inEv(x, id));
+      cIds.forEach(k => { delete state.closings[k]; });
       cart = [];
       if (DB) {
-        sIds.forEach(id => DB.doc('sales/' + id).delete().catch(() => {}));
-        eIds.forEach(id => DB.doc('expenses/' + id).delete().catch(() => {}));
-        cIds.forEach(id => DB.doc('closings/' + id).delete().catch(() => {}));
+        sIds.forEach(x => DB.doc('sales/' + x).delete().catch(() => {}));
+        eIds.forEach(x => DB.doc('expenses/' + x).delete().catch(() => {}));
+        cIds.forEach(x => DB.doc('closings/' + x).delete().catch(() => {}));
       }
-      saveStateLocal();
+      saveLocalOnly();
       renderAll();
-      showToast('Datos reiniciados con los 10 productos precargados');
+      showToast('Ventas, gastos y cierres del evento actual borrados');
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeLightbox(); closeInvoiceModal(); closeProductModal(); closeConfirmModal(); closePromoEditor(); closeSaleEditor(); }
+      if (e.key === 'Escape') { closeLightbox(); closeInvoiceModal(); closeProductModal(); closeConfirmModal(); closePromoEditor(); closeSaleEditor(); closeCloseEvent(); }
       if (document.getElementById('lightbox-modal').classList.contains('open')) {
         if (e.key === 'ArrowLeft') stepLightbox(-1);
         if (e.key === 'ArrowRight') stepLightbox(1);
@@ -3433,7 +3679,7 @@
     loadStateSync();
     let startTab = 'inventory';
     try { startTab = localStorage.getItem(LS_KEY + '_tab') || 'inventory'; } catch (e) {}
-    switchTab(['inventory', 'pos', 'cash', 'reports', 'catalog', 'guide'].includes(startTab) ? startTab : 'inventory');
+    switchTab(['inventory', 'pos', 'cash', 'reports', 'events', 'catalog', 'guide'].includes(startTab) ? startTab : 'inventory');
     renderInvoiceButtons();
     loadAllMediaFromIDB();
     initCloud();
