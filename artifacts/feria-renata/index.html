@@ -489,6 +489,8 @@
         </div>
       </div>
 
+      <div id="liq-summary" class="card"></div>
+
       <div class="card">
         <div class="card-header">
           <div>
@@ -497,7 +499,7 @@
             <p class="prod-meta">Fact. #006-225-000010820 · Plazo devolución: 28/12/2026</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-sm btn-emerald" onclick="downloadLiquidationPDF(this)">📄 Descargar PDF</button>
+            <button class="btn btn-sm btn-emerald" onclick="downloadLiquidationPDF(this)">📄 Liquidación PDF</button>
             <button class="btn btn-sm btn-outline" onclick="downloadLiquidationHTML()">⬇ HTML Imprimible</button>
           </div>
         </div>
@@ -2184,23 +2186,11 @@
     }
 
     function renderReports() {
-      const valid = state.sales.filter(s => !s.annulled);
-      let grossSales = 0, costSold = 0, soldUnits = 0, totalUnits = 0;
-      state.products.forEach(p => { totalUnits += Number(p.initialQty) || 0; });
-      const payTotals = { 'Efectivo': 0, 'Deuna!': 0, 'Transferencia': 0, 'Tarjeta': 0 };
-      valid.forEach(s => {
-        const t = Number(s.total) || 0;
-        grossSales += t;
-        payTotals[Object.prototype.hasOwnProperty.call(payTotals, s.paymentMethod) ? s.paymentMethod : 'Efectivo'] += t;
-        (s.items || []).forEach(it => {
-          const q = Number(it.qty) || 0;
-          soldUnits += q;
-          costSold += (Number(it.unitCost) || 0) * q; // el descuento baja el ingreso, no el costo
-        });
-      });
-      const expensesTotal = state.expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0);
-      const grossProfit = grossSales - costSold, netProfit = grossProfit - expensesTotal;
-      const rot = totalUnits > 0 ? (soldUnits / totalUnits) * 100 : 0, avg = valid.length ? grossSales / valid.length : 0;
+      const S = computeSummary();
+      const valid = { length: S.tickets }, grossSales = S.sales, soldUnits = S.units, totalUnits = S.totalUnits, payTotals = S.pay;
+      const expensesTotal = S.expenses, grossProfit = S.gross, netProfit = S.net;
+      const rot = totalUnits > 0 ? (soldUnits / totalUnits) * 100 : 0, avg = S.tickets ? grossSales / S.tickets : 0;
+      renderLiqSummary();
       const set = (id, v) => { document.getElementById(id).textContent = v; };
       set('rep-sales', fmt(grossSales));
       set('rep-tickets', `${valid.length} ${valid.length === 1 ? 'ticket' : 'tickets'}`);
@@ -2310,52 +2300,232 @@
     // Helvetica estándar del PDF cubre Latin-1 (á é í ó ú ñ ü ¿ ¡ ×); el resto se simplifica
     function pdfText(s) { return String(s || '').normalize('NFC').replace(/[—–]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7E\xA0-\xFF]/g, ''); }
 
+    /* ===================== RESUMEN DE LIQUIDACIÓN (pantalla + PDF + HTML) ===================== */
+    // Costos al costo real actual de cada producto; ingresos = lo cobrado (con promos, descuentos y correcciones)
+    function computeSummary() {
+      const valid = state.sales.filter(s => !s.annulled);
+      const byId = new Map(state.products.map(p => [p.id, p]));
+      let sales = 0, units = 0, cogsCons = 0, cogsOwn = 0, revCons = 0, revOwn = 0;
+      const pay = {}; PAY_METHODS.forEach(m => { pay[m] = 0; });
+      valid.forEach(s => {
+        const t = Number(s.total) || 0;
+        sales += t;
+        pay[PAY_METHODS.includes(s.paymentMethod) ? s.paymentMethod : 'Efectivo'] += t;
+        (s.items || []).forEach(it => {
+          const q = Number(it.qty) || 0, p = byId.get(it.productId);
+          const own = p ? isOwnProduct(p) : it.modality === 'propia';
+          const c = (p ? getUnitRealCost(p) : Number(it.unitCost) || 0) * q, r = itemCharged(s, it);
+          units += q;
+          if (own) { cogsOwn += c; revOwn += r; } else { cogsCons += c; revCons += r; }
+        });
+      });
+      const cons = state.products.filter(p => !isOwnProduct(p)).map(p => {
+        const rec = Number(p.initialQty) || 0, sold = Math.min(rec, getSoldQty(p.id)), ret = Math.max(0, rec - sold), cost = getUnitRealCost(p);
+        return { p, rec, sold, ret, cost, pay: sold * cost, retVal: ret * cost, rev: getSoldRevenue(p.id) };
+      });
+      const own = state.products.filter(isOwnProduct).map(p => {
+        const bought = Number(p.initialQty) || 0, sold = Math.min(bought, getSoldQty(p.id)), stock = Math.max(0, bought - sold), cost = getUnitRealCost(p), rev = getSoldRevenue(p.id);
+        return { p, bought, sold, stock, cost, inv: bought * cost, stockVal: stock * cost, stockPvp: stock * (Number(p.salePrice) || 0), rev, prof: rev - sold * cost };
+      });
+      const sum = (arr, k) => arr.reduce((a, x) => a + x[k], 0);
+      const expenses = state.expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const S = {
+        sales, tickets: valid.length, units, pay, revCons, revOwn, cogsCons, cogsOwn, expenses,
+        cons, own,
+        kitton: sum(cons, 'pay'), consSold: sum(cons, 'sold'), consRec: sum(cons, 'rec'), returned: sum(cons, 'retVal'), retUnits: sum(cons, 'ret'),
+        ownInv: sum(own, 'inv'), stockVal: sum(own, 'stockVal'), stockUnits: sum(own, 'stock'), stockPvp: sum(own, 'stockPvp'), ownRev: sum(own, 'rev'), ownProf: sum(own, 'prof'),
+        totalUnits: state.products.reduce((a, p) => a + (Number(p.initialQty) || 0), 0)
+      };
+      S.gross = sales - cogsCons - cogsOwn;
+      S.net = S.gross - expenses;
+      S.margin = sales > 0 ? S.gross / sales * 100 : 0;
+      S.cash = sales - S.kitton - S.ownInv - expenses;
+      return S;
+    }
+    const money = (v) => (v < -0.004 ? '-' : '') + '$' + Math.abs(Number(v) || 0).toFixed(2);
+    function summaryBoxes(S) {
+      return [
+        { l: 'A pagar a Kitton', v: S.kitton, sub: `${S.consSold} u. vendidas, al costo`, c: '#4f46e5', rgb: [79, 70, 229] },
+        { l: 'Mercadería devuelta', v: S.returned, sub: `${S.retUnits} u. a devolver, al costo`, c: '#d97706', rgb: [180, 83, 9] },
+        { l: 'Queda en inventario', v: S.stockVal, sub: `${S.stockUnits} u. propias al costo · PVP ${money(S.stockPvp)}`, c: '#475569', rgb: [71, 85, 105] },
+        { l: 'Vendido en total', v: S.sales, sub: `${S.tickets} tickets · ${S.units} u.`, c: '#1e1b4b', rgb: [30, 27, 75] },
+        { l: 'Ganancia de la venta', v: S.gross, sub: `Bruta · margen ${S.margin.toFixed(1)}%`, c: '#059669', rgb: [5, 150, 105] },
+        { l: 'Ganancia neta', v: S.net, sub: `Después de gastos (${money(S.expenses)})`, c: S.net >= 0 ? '#059669' : '#e11d48', rgb: S.net >= 0 ? [5, 150, 105] : [225, 29, 72] }
+      ];
+    }
+    // Estado de resultados: [etiqueta, valor, estilo]  estilo: 'h' total, 's' sub-línea, '' normal
+    function summaryStatement(S) {
+      const rows = [
+        ['Vendido en total (cobrado)', S.sales, 'h'],
+        ['   Consignación (Kitton)', S.revCons, 's'],
+        ['   Compra propia', S.revOwn, 's'],
+        ['(-) Costo de lo vendido en consignación = pago a Kitton', -S.cogsCons, ''],
+        ['(-) Costo de lo vendido de compra propia', -S.cogsOwn, ''],
+        ['(=) Ganancia de la venta (bruta)', S.gross, 'h'],
+        ['(-) Gastos de la feria', -S.expenses, '']
+      ];
+      state.expenses.forEach(e => rows.push([`   ${e.desc}`, -(Number(e.amount) || 0), 's']));
+      rows.push(['(=) GANANCIA NETA', S.net, 'h']);
+      return rows;
+    }
+    function cashStatement(S) {
+      return [
+        ['Ganancia neta', S.net, ''],
+        ['(-) Inventario propio que queda (al costo, aún no es dinero)', -S.stockVal, ''],
+        ['(=) Resultado en caja', S.cash, 'h'],
+        ['   = vendido - pago a Kitton - lo invertido en compra propia - gastos', null, 's']
+      ];
+    }
+    function renderLiqSummary() {
+      const el = document.getElementById('liq-summary');
+      if (!el) return;
+      const S = computeSummary();
+      el.innerHTML = `
+        <div class="card-header"><div><h2 class="card-title">📑 Resumen de liquidación</h2><p class="prod-meta">Las mismas cifras del PDF de liquidación.</p></div></div>
+        <div class="card-body">
+          <div class="grid-6" style="margin-bottom:12px;">${summaryBoxes(S).map(b => `<div class="kpi-box"><p class="kpi-label">${esc(b.l)}</p><p class="kpi-val" style="color:${b.c};">${money(b.v)}</p><p class="kpi-sub">${esc(b.sub)}</p></div>`).join('')}</div>
+          <div style="background:var(--primary-soft);border:1px solid #c7d2fe;border-radius:10px;padding:10px 12px;font-size:13px;">
+            <strong>Resultado en caja: ${money(S.cash)}</strong>
+            <span class="prod-meta"> = vendido ${money(S.sales)} − Kitton ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}. Más el inventario propio que queda (${money(S.stockVal)}) da la ganancia neta.</span>
+          </div>
+        </div>`;
+    }
+
     async function downloadLiquidationPDF(btn) {
       busy(btn, true);
       try {
         const jsPDF = await loadJsPDF();
         const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
-        doc.text('LIQUIDACION Y DEVOLUCION - KITTON HOME CENTER', 14, 16);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-        doc.text('Factura #006-225-000010820 - Consignacion (plazo devolucion: 28/12/2026)', 14, 22);
-        doc.text('Generado: ' + pdfText(new Date().toLocaleString('es-EC')), 14, 27);
-        const cols = [18, 70, 14, 14, 14, 18, 18, 20], heads = ['Codigo', 'Producto', 'Recib', 'Vend', 'Dev', 'Costo', 'Pagar', 'Val.Dev'];
-        let y = 34;
-        const row = (vals, bold, fill) => {
-          let x = 12;
-          if (fill) { doc.setFillColor(...fill); doc.rect(12, y - 4.5, 186, 6.5, 'F'); }
-          doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(8.5);
-          vals.forEach((v, i) => { const right = i >= 2; doc.text(String(v), right ? x + cols[i] - 1.5 : x + 1, y, { align: right ? 'right' : 'left' }); x += cols[i]; });
-          y += 6.5;
-        };
-        doc.setTextColor(255, 255, 255); row(heads, true, [30, 41, 59]); doc.setTextColor(15, 23, 42);
-        let tR = 0, tS = 0, tD = 0, tP = 0, tV = 0;
-        state.products.filter(p => !isOwnProduct(p)).forEach((p, i) => {
-          if (y > 275) { doc.addPage(); y = 20; }
-          const rec = Number(p.initialQty) || 0, sold = Math.min(rec, getSoldQty(p.id)), ret = Math.max(0, rec - sold), cost = getUnitRealCost(p);
-          tR += rec; tS += sold; tD += ret; tP += sold * cost; tV += ret * cost;
-          row([pdfText(p.sku), pdfText(p.name).slice(0, 42), rec, sold, ret, fmt(cost), fmt(sold * cost), fmt(ret * cost)], false, i % 2 ? [248, 250, 252] : null);
+        const S = computeSummary(), M = 12, W = 186, BOTTOM = 282;
+        const logo = await logoPng(240);
+        doc.setFillColor(15, 23, 42); doc.rect(0, 0, 210, 30, 'F');
+        if (logo) { try { doc.addImage(logo, 'PNG', M, 4, 22, 22); } catch (e) {} }
+        const TX = logo ? M + 27 : M;
+        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+        doc.text(pdfText('LIQUIDACIÓN Y RESUMEN DE LA FERIA'), TX, 12);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+        doc.text(pdfText('Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026'), TX, 18.5);
+        doc.text(pdfText(`${state.catalogSettings.title || 'Feria de Renata'} · Generado: ${new Date().toLocaleString('es-EC')}`), TX, 24);
+        let y = 36;
+
+        // Resumen: 6 cifras
+        const bw = (W - 8) / 3, bh = 21;
+        summaryBoxes(S).forEach((b, i) => {
+          const x = M + (i % 3) * (bw + 4), yy = y + Math.floor(i / 3) * (bh + 4);
+          doc.setFillColor(248, 250, 252); doc.setDrawColor(203, 213, 225); doc.roundedRect(x, yy, bw, bh, 2, 2, 'FD');
+          doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.text(pdfText(b.l.toUpperCase()), x + 4, yy + 6);
+          doc.setTextColor(...b.rgb); doc.setFontSize(15); doc.text(money(b.v), x + 4, yy + 13.5);
+          doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.2); doc.text(pdfText(b.sub), x + 4, yy + 18.3);
         });
-        row(['TOTAL', '', tR, tS, tD, '', fmt(tP), fmt(tV)], true, [226, 232, 240]);
-        y += 4;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-        doc.text(`TOTAL A PAGAR A KITTON: ${fmt(tP)}   |   MERCADERIA A DEVOLVER: ${tD} u. (${fmt(tV)})`, 14, y);
-        await saveFile('Liquidacion_Kitton_Feria_Renata.pdf', doc.output('blob'));
+        y += 2 * bh + 4 + 4;
+        doc.setFillColor(238, 242, 255); doc.setDrawColor(199, 210, 254); doc.roundedRect(M, y, W, 11, 2, 2, 'FD');
+        doc.setTextColor(30, 27, 75); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+        doc.text(`Resultado en caja: ${money(S.cash)}`, M + 4, y + 7);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(71, 85, 105);
+        doc.text(pdfText(`= vendido ${money(S.sales)} - Kitton ${money(S.kitton)} - compra propia ${money(S.ownInv)} - gastos ${money(S.expenses)}`), M + 50, y + 7);
+        y += 17;
+
+        const ensure = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = 16; } };
+        const section = (t) => {
+          ensure(18);
+          doc.setFillColor(30, 27, 75); doc.roundedRect(M, y, W, 8, 1.5, 1.5, 'F');
+          doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(pdfText(t), M + 3, y + 5.6);
+          y += 12;
+        };
+        const table = (cols, heads, rows, foot, rightFrom) => {
+          const line = (vals, bold, fill, color) => {
+            ensure(7);
+            let x = M;
+            if (fill) { doc.setFillColor(...fill); doc.rect(M, y - 4.5, W, 6.5, 'F'); }
+            doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(8.2); doc.setTextColor(...(color || [15, 23, 42]));
+            vals.forEach((v, i) => { const r = i >= rightFrom; doc.text(pdfText(String(v)), r ? x + cols[i] - 1.5 : x + 1, y, { align: r ? 'right' : 'left' }); x += cols[i]; });
+            y += 6.5;
+          };
+          line(heads, true, [51, 65, 85], [255, 255, 255]);
+          rows.forEach((r, i) => line(r, false, i % 2 ? [248, 250, 252] : null));
+          if (foot) line(foot, true, [226, 232, 240]);
+          y += 4;
+        };
+        const fit = (t, n) => { t = pdfText(t); return t.length > n ? t.slice(0, n - 1) + '.' : t; };
+
+        section('1. Consignación - Kitton Home Center (a pagar y a devolver)');
+        table([18, 66, 14, 14, 16, 18, 20, 20],
+          ['Código', 'Producto', 'Recib.', 'Vend.', 'Devolver', 'Costo u.', 'A pagar', 'Val. devol.'],
+          S.cons.map(r => [r.p.sku, fit(r.p.name, 40), r.rec, r.sold, r.ret, money(r.cost), money(r.pay), money(r.retVal)]),
+          ['TOTAL', '', S.consRec, S.consSold, S.retUnits, '', money(S.kitton), money(S.returned)], 2);
+
+        section('2. Compra propia - lo que queda en inventario');
+        if (S.own.length) {
+          table([16, 58, 13, 13, 13, 17, 19, 18, 19],
+            ['Código', 'Producto', 'Compr.', 'Vend.', 'Queda', 'Costo u.', 'Valor queda', 'Vendido', 'Ganancia'],
+            S.own.map(r => [r.p.sku, fit(r.p.name, 34), r.bought, r.sold, r.stock, money(r.cost), money(r.stockVal), money(r.rev), money(r.prof)]),
+            ['TOTAL', '', S.own.reduce((a, r) => a + r.bought, 0), S.own.reduce((a, r) => a + r.sold, 0), S.stockUnits, '', money(S.stockVal), money(S.ownRev), money(S.ownProf)], 2);
+        } else { doc.setTextColor(100, 116, 139); doc.setFontSize(9); doc.text('Sin productos de compra propia.', M, y); y += 8; }
+
+        const statement = (rows) => {
+          rows.forEach(([l, v, st]) => {
+            ensure(7);
+            if (st === 'h') { doc.setFillColor(241, 245, 249); doc.rect(M, y - 4.6, W, 6.6, 'F'); }
+            doc.setFont('helvetica', st === 'h' ? 'bold' : 'normal'); doc.setFontSize(st === 's' ? 8 : 9);
+            doc.setTextColor(...(st === 's' ? [100, 116, 139] : [15, 23, 42]));
+            doc.text(pdfText(l), M + 2, y);
+            if (v != null) {
+              if (st === 'h' && v < -0.004) doc.setTextColor(225, 29, 72);
+              doc.text(money(v), M + W - 2, y, { align: 'right' });
+            }
+            y += 6.6;
+          });
+          y += 3;
+        };
+        section('3. Estado de resultados');
+        statement(summaryStatement(S));
+        ensure(10);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100, 116, 139);
+        doc.text(pdfText('Cobros por método: ' + PAY_METHODS.map(m => `${m} ${money(S.pay[m])}`).join(' · ')), M + 2, y); y += 8;
+        section('4. Conciliación con la caja');
+        statement(cashStatement(S));
+
+        const pages = doc.getNumberOfPages();
+        for (let i = 1; i <= pages; i++) {
+          doc.setPage(i);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100, 116, 139);
+          doc.text(pdfText('Costos = costo real con descuento e IVA de factura. Ventas = lo cobrado, con promociones, descuentos y correcciones.'), M, 291);
+          doc.text(`${i}/${pages}`, M + W, 291, { align: 'right' });
+        }
+        await saveFile('Liquidacion_Feria_Renata.pdf', doc.output('blob'));
       } catch (e) {
+        console.error(e);
         showToast('Sin conexión para PDF; descargando HTML...');
         await downloadLiquidationHTML();
       } finally { busy(btn, false); }
     }
     async function downloadLiquidationHTML() {
-      let tP = 0, tV = 0;
-      const rows = state.products.filter(p => !isOwnProduct(p)).map(p => {
-        const rec = Number(p.initialQty) || 0, sold = Math.min(rec, getSoldQty(p.id)), ret = Math.max(0, rec - sold), cost = getUnitRealCost(p);
-        tP += sold * cost; tV += ret * cost;
-        return `<tr><td>${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${rec}</td><td>${sold}</td><td>${ret}</td><td>${fmt(cost)}</td><td>${fmt(sold * cost)}</td><td>${fmt(ret * cost)}</td></tr>`;
-      }).join('');
-      const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Liquidación Kitton</title><style>body{font-family:sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;font-size:12px;}th{background:#0f172a;color:#fff;}tfoot td{font-weight:800;background:#f1f5f9;}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir</button><h2>Liquidación y Devolución — Kitton Home Center</h2><p>Factura #006-225-000010820 · Plazo devolución: 28/12/2026</p><table><thead><tr><th>Cód</th><th>Producto</th><th>Recib.</th><th>Vend.</th><th>Dev.</th><th>Costo</th><th>A Pagar</th><th>Val. Dev.</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="6">TOTAL</td><td>${fmt(tP)}</td><td>${fmt(tV)}</td></tr></tfoot></table></body></html>`;
-      await saveFile('Liquidacion_Kitton_Feria_Renata.html', html);
+      const S = computeSummary();
+      const tr = (cells, tag = 'td') => `<tr>${cells.map((c, i) => `<${tag}${i >= 2 ? ' class="r"' : ''}>${esc(c)}</${tag}>`).join('')}</tr>`;
+      const st = rows => rows.map(([l, v, s]) => `<tr class="${s}"><td>${esc(l)}</td><td class="r">${v == null ? '' : money(v)}</td></tr>`).join('');
+      const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Liquidación — Feria de Renata</title><style>
+        body{font-family:-apple-system,Segoe UI,sans-serif;padding:20px;color:#0f172a;max-width:980px;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+        h1{font-size:20px;margin:0 0 4px;} h2{background:#1e1b4b;color:#fff;font-size:14px;padding:7px 10px;border-radius:6px;margin:20px 0 8px;}
+        .sub{color:#64748b;font-size:12px;margin:0 0 14px;} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;}
+        .box{border:1px solid #cbd5e1;border-radius:8px;padding:10px;background:#f8fafc;} .box b{display:block;font-size:20px;margin:4px 0 2px;} .box small,.box span{color:#64748b;font-size:11px;}
+        .cash{margin-top:8px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:10px;font-size:13px;}
+        table{width:100%;border-collapse:collapse;font-size:12px;} th,td{border:1px solid #cbd5e1;padding:6px;} th{background:#334155;color:#fff;} .r{text-align:right;}
+        tfoot td{font-weight:800;background:#f1f5f9;} tr.h td{font-weight:800;background:#f1f5f9;} tr.s td{color:#64748b;font-size:11px;}
+        button{padding:8px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:700;} @media print{button{display:none}}
+      </style></head><body><button onclick="window.print()">Imprimir</button>
+        <h1>Liquidación y resumen de la feria</h1>
+        <p class="sub">Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026 · Generado: ${esc(new Date().toLocaleString('es-EC'))}</p>
+        <div class="grid">${summaryBoxes(S).map(b => `<div class="box"><span>${esc(b.l)}</span><b style="color:${b.c}">${money(b.v)}</b><small>${esc(b.sub)}</small></div>`).join('')}</div>
+        <div class="cash"><b>Resultado en caja: ${money(S.cash)}</b> = vendido ${money(S.sales)} − Kitton ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}</div>
+        <h2>1. Consignación — Kitton Home Center</h2>
+        <table><thead>${tr(['Código', 'Producto', 'Recib.', 'Vend.', 'Devolver', 'Costo u.', 'A pagar', 'Val. devol.'], 'th')}</thead><tbody>${S.cons.map(r => tr([r.p.sku, r.p.name, r.rec, r.sold, r.ret, money(r.cost), money(r.pay), money(r.retVal)])).join('')}</tbody><tfoot>${tr(['TOTAL', '', S.consRec, S.consSold, S.retUnits, '', money(S.kitton), money(S.returned)])}</tfoot></table>
+        <h2>2. Compra propia — lo que queda en inventario</h2>
+        <table><thead>${tr(['Código', 'Producto', 'Compr.', 'Vend.', 'Queda', 'Costo u.', 'Valor queda', 'Vendido', 'Ganancia'], 'th')}</thead><tbody>${S.own.map(r => tr([r.p.sku, r.p.name, r.bought, r.sold, r.stock, money(r.cost), money(r.stockVal), money(r.rev), money(r.prof)])).join('')}</tbody><tfoot>${tr(['TOTAL', '', S.own.reduce((a, r) => a + r.bought, 0), S.own.reduce((a, r) => a + r.sold, 0), S.stockUnits, '', money(S.stockVal), money(S.ownRev), money(S.ownProf)])}</tfoot></table>
+        <h2>3. Estado de resultados</h2><table><tbody>${st(summaryStatement(S))}</tbody></table>
+        <p class="sub" style="margin-top:6px;">Cobros por método: ${PAY_METHODS.map(m => `${esc(m)} ${money(S.pay[m])}`).join(' · ')}</p>
+        <h2>4. Conciliación con la caja</h2><table><tbody>${st(cashStatement(S))}</tbody></table>
+      </body></html>`;
+      await saveFile('Liquidacion_Feria_Renata.html', html);
     }
 
     /* ===================== 11. MINI CATÁLOGO ===================== */
