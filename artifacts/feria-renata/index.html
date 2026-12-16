@@ -453,6 +453,8 @@
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:16px;">
         <button type="button" class="btn btn-outline" onclick="copyCashSummary()">📋 Copiar resumen</button>
+        <button type="button" class="btn btn-primary" onclick="downloadCashPDF(this)">🖨️ Imprimir cierre (PDF)</button>
+        <button type="button" class="btn btn-outline" onclick="downloadCashHTML()">⬇ Versión HTML</button>
         <button type="button" id="cash-close-btn" class="btn btn-emerald" onclick="toggleCloseDay()">✓ Cerrar caja del día</button>
       </div>
 
@@ -2389,6 +2391,224 @@
             <span class="prod-meta"> = vendido ${money(S.sales)} − Kitton ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}. Más el inventario propio que queda (${money(S.stockVal)}) da la ganancia neta.</span>
           </div>
         </div>`;
+    }
+
+    /* ---------- Imprimir cierre de caja (PDF / HTML) ---------- */
+    function cashReportData(day) {
+      const c = getClosing(day), m = closingMath(c, day);
+      const sales = state.sales.filter(s => !s.annulled && dayKey(s.date) === day).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const byMethod = PAY_METHODS.map(pm => {
+        const l = sales.filter(s => (PAY_METHODS.includes(s.paymentMethod) ? s.paymentMethod : 'Efectivo') === pm);
+        return { pm, n: l.length, amt: l.reduce((a, s) => a + (Number(s.total) || 0), 0) };
+      });
+      const counts = DENOMS.map(d => { const q = Math.max(0, Math.round(Number(c.counts[d.k]) || 0)); return { d, q, v: q * d.v / 100 }; });
+      const annulled = state.sales.filter(s => s.annulled && dayKey(s.date) === day).length;
+      return { c, m, sales, byMethod, counts, annulled,
+        bills: counts.filter(x => x.d.t === 'b').reduce((a, x) => a + x.v, 0), coins: counts.filter(x => x.d.t === 'c').reduce((a, x) => a + x.v, 0) };
+    }
+    const timeOf = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }); };
+    const diffWord = (d) => Math.abs(d) < 0.005 ? 'Cuadra' : (d > 0 ? 'Sobra ' : 'Falta ') + money(Math.abs(d));
+
+    async function downloadCashPDF(btn) {
+      onCashInput();
+      busy(btn, true);
+      const day = cashDay(), R = cashReportData(day), c = R.c, m = R.m;
+      try {
+        const jsPDF = await loadJsPDF();
+        const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+        const M = 12, W = 186, BOTTOM = 282;
+        const logo = await logoPng(240);
+        doc.setFillColor(15, 23, 42); doc.rect(0, 0, 210, 30, 'F');
+        if (logo) { try { doc.addImage(logo, 'PNG', M, 4, 22, 22); } catch (e) {} }
+        const TX = logo ? M + 27 : M;
+        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+        doc.text(pdfText(`CIERRE DE CAJA - ${fmtDay(day)}`), TX, 12);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+        doc.text(pdfText(`${state.catalogSettings.title || 'Feria de Renata'}`), TX, 18.5);
+        doc.text(pdfText(`Estado: ${c.status === 'closed' ? 'Cerrada' + (c.closedAt ? ' a las ' + timeOf(c.closedAt) : '') : 'Abierta (borrador)'} · Impreso: ${new Date().toLocaleString('es-EC')}`), TX, 24);
+        let y = 36;
+
+        const diff = m.diff / 100, dRgb = Math.abs(diff) < 0.005 ? [5, 150, 105] : (diff > 0 ? [180, 83, 9] : [225, 29, 72]);
+        const boxes = [
+          ['Ventas del día', money(m.sum.total / 100), `${m.sum.count} tickets`, [30, 27, 75]],
+          ['Efectivo esperado', money(m.expected / 100), 'fondo + efectivo - salidas', [79, 70, 229]],
+          ['Efectivo contado', money(m.counted / 100), `billetes ${money(R.bills)} · monedas ${money(R.coins)}`, [15, 23, 42]],
+          ['Diferencia', diffWord(diff), Math.abs(diff) < 0.005 ? 'la caja cuadra' : 'contado - esperado', dRgb]
+        ];
+        const bw = (W - 9) / 4, bh = 21;
+        boxes.forEach((b, i) => {
+          const x = M + i * (bw + 3);
+          doc.setFillColor(248, 250, 252); doc.setDrawColor(203, 213, 225); doc.roundedRect(x, y, bw, bh, 2, 2, 'FD');
+          doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.3); doc.text(pdfText(b[0].toUpperCase()), x + 3.5, y + 6);
+          doc.setTextColor(...b[3]); doc.setFontSize(b[1].length > 12 ? 11.5 : 14); doc.text(pdfText(b[1]), x + 3.5, y + 13.5);
+          doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.text(pdfText(b[2]), x + 3.5, y + 18.3);
+        });
+        y += bh + 7;
+
+        const ensure = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = 16; } };
+        const section = (t) => {
+          ensure(20);
+          doc.setFillColor(30, 27, 75); doc.roundedRect(M, y, W, 8, 1.5, 1.5, 'F');
+          doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(pdfText(t), M + 3, y + 5.6);
+          y += 12;
+        };
+        const table = (cols, heads, rows, foot, rightFrom) => {
+          const line = (vals, bold, fill, color) => {
+            ensure(7);
+            let x = M;
+            if (fill) { doc.setFillColor(...fill); doc.rect(M, y - 4.5, W, 6.5, 'F'); }
+            doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(8.2); doc.setTextColor(...(color || [15, 23, 42]));
+            vals.forEach((v, i) => { const r = i >= rightFrom; doc.text(pdfText(String(v)), r ? x + cols[i] - 1.5 : x + 1, y, { align: r ? 'right' : 'left' }); x += cols[i]; });
+            y += 6.5;
+          };
+          const need = (rows.length + 2) * 6.5;
+          if (need < BOTTOM - 20) ensure(need);
+          line(heads, true, [51, 65, 85], [255, 255, 255]);
+          rows.forEach((r, i) => line(r, false, i % 2 ? [248, 250, 252] : null));
+          if (foot) line(foot, true, [226, 232, 240]);
+          y += 4;
+        };
+        const statement = (rows) => {
+          rows.forEach(([l, v, st, rgb]) => {
+            ensure(7);
+            if (st === 'h') { doc.setFillColor(241, 245, 249); doc.rect(M, y - 4.6, W, 6.6, 'F'); }
+            doc.setFont('helvetica', st === 'h' ? 'bold' : 'normal'); doc.setFontSize(9); doc.setTextColor(15, 23, 42);
+            doc.text(pdfText(l), M + 2, y);
+            doc.setTextColor(...(rgb || [15, 23, 42]));
+            doc.text(pdfText(v), M + W - 2, y, { align: 'right' });
+            y += 6.6;
+          });
+          y += 3;
+        };
+
+        section('1. Cuadre de efectivo');
+        statement([
+          ['Fondo inicial (vuelto con el que se empezó)', money(cents(c.float) / 100), ''],
+          ['(+) Ventas cobradas en efectivo', money(m.sum.by['Efectivo'] / 100), ''],
+          ['(-) Salidas de efectivo', money(cents(c.cashOut) / 100), ''],
+          ['(=) Efectivo esperado en caja', money(m.expected / 100), 'h'],
+          ['Efectivo contado', money(m.counted / 100), 'h'],
+          ['Diferencia (contado - esperado)', diffWord(diff), 'h', dRgb],
+          ['Efectivo ganado en el día (contado - fondo)', money((m.counted - cents(c.float)) / 100), '']
+        ]);
+
+        section('2. Ventas del día por método de pago');
+        table([96, 40, 50], ['Método', 'Tickets', 'Monto'],
+          R.byMethod.map(r => [r.pm, r.n, money(r.amt)]),
+          ['TOTAL', R.sales.length, money(m.sum.total / 100)], 1);
+
+        section('3. Conteo de billetes y monedas');
+        ensure(6.5 * 9 + 6);
+        const half = (W - 6) / 2, hc = [half * 0.36, half * 0.28, half * 0.36];
+        const side = (x0, title, list, tot) => {
+          let yy = y;
+          const ln = (vals, bold, fill, color) => {
+            let x = x0;
+            if (fill) { doc.setFillColor(...fill); doc.rect(x0, yy - 4.5, half, 6.5, 'F'); }
+            doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(8.4); doc.setTextColor(...(color || [15, 23, 42]));
+            vals.forEach((v, i) => { const r = i >= 1; doc.text(pdfText(String(v)), r ? x + hc[i] - 1.5 : x + 1.5, yy, { align: r ? 'right' : 'left' }); x += hc[i]; });
+            yy += 6.5;
+          };
+          ln([title, 'Cantidad', 'Subtotal'], true, [51, 65, 85], [255, 255, 255]);
+          list.forEach((x, i) => ln([x.d.l.replace('¢', ' ctv.'), x.q, x.q ? money(x.v) : '-'], false, i % 2 ? [248, 250, 252] : null));
+          ln(['Total', list.reduce((a, x) => a + x.q, 0), money(tot)], true, [226, 232, 240]);
+          return yy;
+        };
+        const yb = side(M, 'Billetes', R.counts.filter(x => x.d.t === 'b'), R.bills);
+        const yc = side(M + half + 6, 'Monedas', R.counts.filter(x => x.d.t === 'c'), R.coins);
+        y = Math.max(yb, yc) + 1;
+        doc.setFillColor(30, 27, 75); doc.rect(M, y - 4.5, W, 7, 'F');
+        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.2);
+        doc.text('TOTAL CONTADO', M + 2, y);
+        doc.text(money(m.counted / 100), M + W - 2, y, { align: 'right' });
+        y += 10;
+
+        { const need4 = 12 + (R.sales.length + 2) * 6.5; if (need4 < BOTTOM - 20) ensure(need4); }
+        section(`4. Detalle de ventas del día (${R.sales.length})`);
+        if (R.sales.length) {
+          table([16, 112, 30, 28], ['Hora', 'Productos', 'Método', 'Total'],
+            R.sales.map(s => {
+              const prods = (s.items || []).map(i => `${i.qty}x ${i.name}`).join(', ');
+              const tag = ((s.edits || []).length ? ' (corregida)' : '') + (s.promoDiscount > 0 ? ' (promo)' : '');
+              const t = pdfText(prods + tag);
+              return [timeOf(s.date), t.length > 72 ? t.slice(0, 71) + '.' : t, s.paymentMethod || 'Efectivo', money(s.total)];
+            }),
+            ['', 'TOTAL DEL DÍA', '', money(m.sum.total / 100)], 3);
+        } else { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.text('Sin ventas registradas este día.', M + 2, y); y += 8; }
+        if (R.annulled) { ensure(7); doc.setFontSize(8); doc.setTextColor(100, 116, 139); doc.text(`Ventas anuladas este día (no cuentan): ${R.annulled}`, M + 2, y); y += 7; }
+
+        if (c.note) {
+          ensure(14);
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(15, 23, 42); doc.text('Nota:', M + 2, y);
+          doc.setFont('helvetica', 'normal');
+          const nl = doc.splitTextToSize(pdfText(c.note), W - 16);
+          doc.text(nl, M + 14, y); y += nl.length * 4.5 + 4;
+        }
+        ensure(26);
+        y += 14;
+        doc.setDrawColor(100, 116, 139);
+        [['Contó', M + 6], ['Revisó', M + 106]].forEach(([l, x]) => {
+          doc.line(x, y, x + 74, y);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
+          doc.text(`${l}: nombre y firma`, x, y + 5);
+        });
+
+        const pages = doc.getNumberOfPages();
+        for (let i = 1; i <= pages; i++) {
+          doc.setPage(i);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100, 116, 139);
+          doc.text(pdfText(`Cierre de caja ${fmtDay(day)} · ${state.catalogSettings.title || 'Feria de Renata'}`), M, 291);
+          doc.text(`${i}/${pages}`, M + W, 291, { align: 'right' });
+        }
+        await saveFile(`Cierre_Caja_${day}.pdf`, doc.output('blob'));
+      } catch (e) {
+        console.error(e);
+        showToast('Sin conexión para PDF; descargando versión para imprimir (HTML)...');
+        await downloadCashHTML(day);
+      } finally { busy(btn, false); }
+    }
+
+    async function downloadCashHTML(dayArg) {
+      onCashInput();
+      const day = typeof dayArg === 'string' ? dayArg : cashDay(), R = cashReportData(day), c = R.c, m = R.m, diff = m.diff / 100;
+      const dColor = Math.abs(diff) < 0.005 ? '#059669' : (diff > 0 ? '#b45309' : '#e11d48');
+      const row = (cells, tag = 'td', rf = 99) => `<tr>${cells.map((x, i) => `<${tag}${i >= rf ? ' class="r"' : ''}>${esc(x)}</${tag}>`).join('')}</tr>`;
+      const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cierre de caja ${esc(fmtDay(day))}</title><style>
+        body{font-family:-apple-system,Segoe UI,sans-serif;padding:18px;color:#0f172a;max-width:900px;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+        .hd{display:flex;gap:12px;align-items:center;background:#0f172a;color:#fff;border-radius:10px;padding:10px 14px;} .hd svg{width:56px;height:56px;flex:none;}
+        .hd h1{margin:0;font-size:19px;} .hd p{margin:2px 0 0;font-size:12px;color:#cbd5e1;}
+        .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:12px 0;} .box{border:1px solid #cbd5e1;border-radius:8px;padding:10px;background:#f8fafc;}
+        .box span,.box small{color:#64748b;font-size:11px;} .box b{display:block;font-size:20px;margin:3px 0;}
+        h2{background:#1e1b4b;color:#fff;font-size:14px;padding:7px 10px;border-radius:6px;margin:18px 0 8px;}
+        table{width:100%;border-collapse:collapse;font-size:12.5px;} th,td{border:1px solid #cbd5e1;padding:6px;} th{background:#334155;color:#fff;} .r{text-align:right;}
+        tfoot td,tr.h td{font-weight:800;background:#f1f5f9;} .sig{display:flex;gap:40px;margin-top:46px;} .sig div{flex:1;border-top:1px solid #64748b;padding-top:4px;font-size:12px;color:#475569;}
+        button{padding:9px 16px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;font-size:14px;margin-bottom:12px;} @media print{button{display:none}}
+      </style></head><body><button onclick="window.print()">🖨️ Imprimir</button>
+        <div class="hd">${logoSvgString()}<div><h1>Cierre de caja — ${esc(fmtDay(day))}</h1><p>${esc(state.catalogSettings.title || 'Feria de Renata')} · Estado: ${c.status === 'closed' ? 'Cerrada' + (c.closedAt ? ' a las ' + esc(timeOf(c.closedAt)) : '') : 'Abierta (borrador)'} · Impreso: ${esc(new Date().toLocaleString('es-EC'))}</p></div></div>
+        <div class="grid">
+          <div class="box"><span>Ventas del día</span><b>${money(m.sum.total / 100)}</b><small>${m.sum.count} tickets</small></div>
+          <div class="box"><span>Efectivo esperado</span><b style="color:#4f46e5">${money(m.expected / 100)}</b><small>fondo + efectivo − salidas</small></div>
+          <div class="box"><span>Efectivo contado</span><b>${money(m.counted / 100)}</b><small>billetes ${money(R.bills)} · monedas ${money(R.coins)}</small></div>
+          <div class="box"><span>Diferencia</span><b style="color:${dColor}">${esc(diffWord(diff))}</b><small>contado − esperado</small></div>
+        </div>
+        <h2>1. Cuadre de efectivo</h2><table><tbody>
+          ${row(['Fondo inicial (vuelto con el que se empezó)', money(cents(c.float) / 100)], 'td', 1)}
+          ${row(['(+) Ventas cobradas en efectivo', money(m.sum.by['Efectivo'] / 100)], 'td', 1)}
+          ${row(['(−) Salidas de efectivo', money(cents(c.cashOut) / 100)], 'td', 1)}
+          <tr class="h"><td>(=) Efectivo esperado en caja</td><td class="r">${money(m.expected / 100)}</td></tr>
+          <tr class="h"><td>Efectivo contado</td><td class="r">${money(m.counted / 100)}</td></tr>
+          <tr class="h"><td>Diferencia (contado − esperado)</td><td class="r" style="color:${dColor}">${esc(diffWord(diff))}</td></tr>
+          ${row(['Efectivo ganado en el día (contado − fondo)', money((m.counted - cents(c.float)) / 100)], 'td', 1)}
+        </tbody></table>
+        <h2>2. Ventas del día por método de pago</h2><table><thead>${row(['Método', 'Tickets', 'Monto'], 'th', 1)}</thead><tbody>${R.byMethod.map(r => row([r.pm, r.n, money(r.amt)], 'td', 1)).join('')}</tbody><tfoot>${row(['TOTAL', R.sales.length, money(m.sum.total / 100)], 'td', 1)}</tfoot></table>
+        <h2>3. Conteo de billetes y monedas</h2><table><thead>${row(['Denominación', 'Tipo', 'Cantidad', 'Subtotal'], 'th', 2)}</thead><tbody>${R.counts.map(x => row([x.d.l, x.d.t === 'b' ? 'Billete' : 'Moneda', x.q, x.q ? money(x.v) : '—'], 'td', 2)).join('')}</tbody><tfoot>${row(['TOTAL CONTADO', `billetes ${money(R.bills)} · monedas ${money(R.coins)}`, R.counts.reduce((a, x) => a + x.q, 0), money(m.counted / 100)], 'td', 2)}</tfoot></table>
+        <h2>4. Detalle de ventas del día (${R.sales.length})</h2>
+        ${R.sales.length ? `<table><thead>${row(['Hora', 'Productos', 'Método', 'Total'], 'th', 3)}</thead><tbody>${R.sales.map(s => row([timeOf(s.date), (s.items || []).map(i => `${i.qty}× ${i.name}`).join(', ') + ((s.edits || []).length ? ' (corregida)' : '') + (s.promoDiscount > 0 ? ' (promo)' : ''), s.paymentMethod || 'Efectivo', money(s.total)], 'td', 3)).join('')}</tbody><tfoot>${row(['', 'TOTAL DEL DÍA', '', money(m.sum.total / 100)], 'td', 3)}</tfoot></table>` : '<p>Sin ventas registradas este día.</p>'}
+        ${R.annulled ? `<p style="color:#64748b;font-size:12px;">Ventas anuladas este día (no cuentan): ${R.annulled}</p>` : ''}
+        ${c.note ? `<p><b>Nota:</b> ${esc(c.note)}</p>` : ''}
+        <div class="sig"><div>Contó: nombre y firma</div><div>Revisó: nombre y firma</div></div>
+      </body></html>`;
+      await saveFile(`Cierre_Caja_${day}.html`, html);
     }
 
     async function downloadLiquidationPDF(btn) {
