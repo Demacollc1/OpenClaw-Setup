@@ -269,11 +269,11 @@
     <section id="panel-inventory" class="tab-panel active">
       <div class="card">
         <div class="invoices-banner">
-          <div class="inv-box">
+          <div id="kitton-box" class="inv-box">
             <div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <span class="badge badge-amber">Consignación · $137.69</span>
-                <span class="badge badge-rose">Devolución: 28/12/2026</span>
+                <span id="kitton-mod" class="badge badge-amber">Consignación</span>
+                <span id="kitton-ret" class="badge badge-rose">Devolución: 28/12/2026</span>
               </div>
               <h3>KITTON HOME CENTER</h3>
               <p>Fact. #006-225-000010820 (13/12/2026) · 9 prod. (28 u.) · Desc 8% + IVA 15% (×1.058)</p>
@@ -286,11 +286,11 @@
               <button id="btn-view-kitton" class="btn btn-sm btn-ghost-light" style="display:none;" onclick="openInvoiceModal('invoice')">👁 Ver Factura</button>
             </div>
           </div>
-          <div class="inv-box own">
+          <div id="kali-box" class="inv-box">
             <div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <span class="badge badge-emerald">Compra Propia · $23.72</span>
-                <span class="badge badge-slate">No se devuelve</span>
+                <span id="kali-mod" class="badge badge-amber">Consignación</span>
+                <span id="kali-ret" class="badge badge-rose">Se devuelve lo no vendido</span>
               </div>
               <h3>KALI S.A.S. — Parches Selvatino</h3>
               <p>Fact. #002-001-000039607 (13/12/2026) · 6 u. · P.U. $3.4375 + IVA 15% = $3.95 c/u</p>
@@ -498,28 +498,22 @@
         <div class="card-header">
           <div>
             <span class="badge badge-amber">Consignación</span>
-            <h2 class="card-title" style="margin-top:4px;">Liquidación y Devolución — Kitton Home Center</h2>
-            <p class="prod-meta">Fact. #006-225-000010820 · Plazo devolución: 28/12/2026</p>
+            <h2 class="card-title" style="margin-top:4px;">Liquidación y Devolución por proveedor</h2>
+            <p class="prod-meta">Lo vendido se paga al proveedor; lo no vendido se devuelve.</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm btn-emerald" onclick="downloadLiquidationPDF(this)">📄 Liquidación PDF</button>
             <button class="btn btn-sm btn-outline" onclick="downloadLiquidationHTML()">⬇ HTML Imprimible</button>
           </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Código</th><th>Producto</th><th class="text-center">Recib.</th><th class="text-center">Vend.</th><th class="text-center">A Devolver</th><th class="text-right">Costo Real</th><th class="text-right">Total a Pagar</th><th class="text-right">Val. Devolución</th></tr></thead>
-            <tbody id="liq-tbody"></tbody>
-            <tfoot id="liq-tfoot"></tfoot>
-          </table>
-        </div>
+        <div id="liq-suppliers"></div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
             <span class="badge badge-emerald">Compra Propia</span>
-            <h2 class="card-title" style="margin-top:4px;">Resumen de Inventario — Compra Propia (KALI S.A.S.)</h2>
+            <h2 class="card-title" style="margin-top:4px;">Resumen de Inventario — Compra Propia</h2>
             <p class="prod-meta">Mercadería ya pagada para reventa · El stock sobrante NO se devuelve.</p>
           </div>
         </div>
@@ -833,7 +827,7 @@
                 <tbody id="ce-carry"></tbody>
               </table>
             </div>
-            <p class="prod-meta" style="margin-top:6px;">Lo que no marques queda con stock 0 (por ejemplo, consignación devuelta a Kitton). Puedes poner más unidades si repusiste mercadería.</p>
+            <p class="prod-meta" style="margin-top:6px;">Lo que no marques queda con stock 0 (por ejemplo, consignación devuelta al proveedor). Puedes poner más unidades si repusiste mercadería.</p>
           </div>
           <div><label class="label" for="ce-name">Nombre del nuevo evento *</label><input id="ce-name" class="input" required placeholder="Ej. Feria de Año Nuevo"></div>
         </div>
@@ -894,7 +888,7 @@
         k('k_046522', '046522', 'Sticker Gel Adhesivo Fig Surt Merletto', 'Stickers', 4, 0.84, 2.00),
         k('k_046523', '046523', 'Sticker Gel Adhesivo Santa Merletto', 'Stickers', 2, 0.96, 2.25),
         k('k_050817', '050817', 'Termo Metal Nav 1.2LT Harry Potter', 'Termos', 2, 20.07, 30.00),
-        { id: 'kali_selv_01', sku: 'SELV-01', name: 'Parches Repelentes de Insectos - Selvatino', category: 'Salud / Varios', modality: 'propia', supplier: 'KALI S.A.S.', invoiceNo: '002-001-000039607', initialQty: 6, baseCost: 3.4375, discountPercent: 0, ivaPercent: 15, extraCost: 0, salePrice: 6.00, mediaIds: [] }
+        { id: 'kali_selv_01', sku: 'SELV-01', name: 'Parches Repelentes de Insectos - Selvatino', category: 'Salud / Varios', modality: 'consignacion', supplier: 'KALI S.A.S.', invoiceNo: '002-001-000039607', initialQty: 6, baseCost: 3.4375, discountPercent: 0, ivaPercent: 15, extraCost: 0, salePrice: 6.00, mediaIds: [] }
       ]);
     }
     function withDetails(list) {
@@ -1384,6 +1378,8 @@
       const hasKali = !!(mediaMap.invoice_kali && mediaMap.invoice_kali.dataUrl);
       document.getElementById('btn-view-kali').style.display = hasKali ? 'inline-flex' : 'none';
       document.getElementById('lbl-inv-kali').textContent = hasKali ? 'Cambiar Factura KALI' : 'Foto Factura KALI';
+      supplierBanner('kitton', 'kitton');
+      supplierBanner('kali', 'kali');
     }
     function openInvoiceModal(key) {
       const m = mediaMap[key];
@@ -1842,7 +1838,7 @@
                 <button type="button" class="btn btn-sm btn-outline" onclick="toggleEventDetail('${id}')">${open ? 'Ocultar' : 'Ver'}</button>
               </div>
             </div>
-            <div class="prod-meta" style="margin-top:6px;font-size:12.5px;">Vendido <strong>${money(S2.sales)}</strong> · Ganancia neta <strong style="color:${(S2.net || 0) >= 0 ? 'var(--emerald)' : 'var(--rose)'};">${money(S2.net)}</strong> · Pago Kitton ${money(S2.kitton)} · En caja ${money(S2.cash)}</div>
+            <div class="prod-meta" style="margin-top:6px;font-size:12.5px;">Vendido <strong>${money(S2.sales)}</strong> · Ganancia neta <strong style="color:${(S2.net || 0) >= 0 ? 'var(--emerald)' : 'var(--rose)'};">${money(S2.net)}</strong> · Pago proveedores ${money(S2.kitton)} · En caja ${money(S2.cash)}</div>
             ${open ? `
               <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
                 <div class="grid-6">${summaryBoxes(S2).map(b => `<div class="kpi-box"><p class="kpi-label">${esc(b.l)}</p><p class="kpi-val" style="color:${b.c};">${money(b.v)}</p><p class="kpi-sub">${esc(b.sub)}</p></div>`).join('')}</div>
@@ -1856,8 +1852,9 @@
     const evOpen = new Set();
     function toggleEventDetail(id) { if (evOpen.has(id)) evOpen.delete(id); else evOpen.add(id); renderEvents(); }
     function plainSummary(S) {
-      const strip = r => Object.assign({}, r, { p: { id: r.p.id, sku: r.p.sku, name: r.p.name, supplier: r.p.supplier || '' } });
-      return clone(Object.assign({}, S, { cons: S.cons.map(strip), own: S.own.map(strip) }));
+      const strip = r => Object.assign({}, r, { p: { id: r.p.id, sku: r.p.sku, name: r.p.name, supplier: r.p.supplier || '', invoiceNo: r.p.invoiceNo || '' } });
+      const cons = S.cons.map(strip);
+      return clone(Object.assign({}, S, { cons, own: S.own.map(strip), suppliers: supplierGroups(cons) }));
     }
     function openCloseEvent() {
       const S = computeSummary();
@@ -2457,15 +2454,21 @@
             </div>
           </div>`).join('');
 
-      // Consignación
-      let cRec = 0, cSold = 0, cRet = 0, cPay = 0, cRetVal = 0;
-      document.getElementById('liq-tbody').innerHTML = state.products.filter(p => !isOwnProduct(p)).map(p => {
-        const rec = Number(p.initialQty) || 0, sold = Math.min(rec, getSoldQty(p.id)), ret = Math.max(0, rec - sold);
-        const cost = getUnitRealCost(p), pay = sold * cost, retVal = ret * cost;
-        cRec += rec; cSold += sold; cRet += ret; cPay += pay; cRetVal += retVal;
-        return `<tr><td><strong>${esc(p.sku)}</strong></td><td>${esc(p.name)}</td><td class="text-center">${rec}</td><td class="text-center">${sold}</td><td class="text-center"><strong>${ret}</strong></td><td class="text-right">${fmt(cost)}</td><td class="text-right" style="color:var(--primary);font-weight:700;">${fmt(pay)}</td><td class="text-right" style="color:var(--amber);font-weight:700;">${fmt(retVal)}</td></tr>`;
-      }).join('');
-      document.getElementById('liq-tfoot').innerHTML = `<tr><td colspan="2">TOTAL CONSIGNACIÓN</td><td class="text-center">${cRec}</td><td class="text-center">${cSold}</td><td class="text-center">${cRet}</td><td></td><td class="text-right" style="color:var(--primary);">${fmt(cPay)}</td><td class="text-right" style="color:var(--amber);">${fmt(cRetVal)}</td></tr>`;
+      // Consignación por proveedor
+      document.getElementById('liq-suppliers').innerHTML = suppliersOf(S).map(g => `
+        <div style="padding:10px 16px 0;">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;">
+            <strong>${esc(g.name)}</strong>
+            <span class="prod-meta">${g.invoices.length ? 'Fact. ' + esc(g.invoices.join(', ')) + ' · ' : ''}Plazo de devolución: ${esc(supplierDeadline(g.name) || 'no registrado')}</span>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-bottom:10px;">
+          <table>
+            <thead><tr><th>Código</th><th>Producto</th><th class="text-center">Recib.</th><th class="text-center">Vend.</th><th class="text-center">A Devolver</th><th class="text-right">Costo Real</th><th class="text-right">Total a Pagar</th><th class="text-right">Val. Devolución</th></tr></thead>
+            <tbody>${g.rows.map(r => `<tr><td><strong>${esc(r.p.sku)}</strong></td><td>${esc(r.p.name)}</td><td class="text-center">${r.rec}</td><td class="text-center">${r.sold}</td><td class="text-center"><strong>${r.ret}</strong></td><td class="text-right">${fmt(r.cost)}</td><td class="text-right" style="color:var(--primary);font-weight:700;">${fmt(r.pay)}</td><td class="text-right" style="color:var(--amber);font-weight:700;">${fmt(r.retVal)}</td></tr>`).join('')}</tbody>
+            <tfoot><tr><td colspan="2">TOTAL ${esc(g.name.toUpperCase())}</td><td class="text-center">${g.rec}</td><td class="text-center">${g.sold}</td><td class="text-center">${g.ret}</td><td></td><td class="text-right" style="color:var(--primary);">${fmt(g.pay)}</td><td class="text-right" style="color:var(--amber);">${fmt(g.retVal)}</td></tr></tfoot>
+          </table>
+        </div>`).join('') || '<div class="card-body prod-meta">Sin productos en consignación.</div>';
 
       // Compra propia
       let oB = 0, oS = 0, oSt = 0, oInv = 0, oSales = 0, oProf = 0;
@@ -2584,13 +2587,47 @@
       S.net = S.gross - expenses;
       S.margin = sales > 0 ? S.gross / sales * 100 : 0;
       S.cash = sales - S.kitton - S.ownInv - expenses;
+      S.suppliers = supplierGroups(cons);
       return S;
+    }
+    // Agrupa filas de consignación por proveedor (Kitton, KALI, ...)
+    function supplierGroups(rows) {
+      const map = new Map();
+      (rows || []).forEach(r => {
+        const name = (r.p && r.p.supplier) || 'Sin proveedor';
+        if (!map.has(name)) map.set(name, { name, invoices: [], rows: [], rec: 0, sold: 0, ret: 0, pay: 0, retVal: 0 });
+        const g = map.get(name);
+        g.rows.push(r);
+        const inv = r.p && r.p.invoiceNo;
+        if (inv && !g.invoices.includes(inv)) g.invoices.push(inv);
+        g.rec += r.rec; g.sold += r.sold; g.ret += r.ret; g.pay += r.pay; g.retVal += r.retVal;
+      });
+      return [...map.values()];
+    }
+    const suppliersOf = (S) => (S && S.suppliers) || supplierGroups(S && S.cons);
+    const shortSup = (n) => String(n || '').split(/\s+/)[0];
+    const SUPPLIER_DEADLINES = { kitton: '28/12/2026' };
+    function supplierDeadline(name) {
+      const k = Object.keys(SUPPLIER_DEADLINES).find(x => String(name || '').toLowerCase().includes(x));
+      return k ? SUPPLIER_DEADLINES[k] : '';
+    }
+    function supplierBanner(match, prefix) {
+      const list = state.products.filter(p => String(p.supplier || '').toLowerCase().includes(match));
+      const modEl = document.getElementById(prefix + '-mod'), retEl = document.getElementById(prefix + '-ret'), box = document.getElementById(prefix + '-box');
+      if (!modEl || !list.length) return;
+      const cons = list.filter(p => !isOwnProduct(p)), own = list.filter(isOwnProduct);
+      const val = arr => arr.reduce((a, p) => a + getUnitRealCost(p) * (Number(p.initialQty) || 0), 0);
+      const dl = supplierDeadline(list[0].supplier);
+      if (cons.length && !own.length) { modEl.className = 'badge badge-amber'; modEl.textContent = `Consignación · ${money(val(cons))}`; retEl.className = 'badge badge-rose'; retEl.textContent = dl ? `Devolución: ${dl}` : 'Se devuelve lo no vendido'; }
+      else if (own.length && !cons.length) { modEl.className = 'badge badge-emerald'; modEl.textContent = `Compra Propia · ${money(val(own))}`; retEl.className = 'badge badge-slate'; retEl.textContent = 'No se devuelve'; }
+      else { modEl.className = 'badge badge-amber'; modEl.textContent = `Consignación ${money(val(cons))} · Propia ${money(val(own))}`; retEl.className = 'badge badge-rose'; retEl.textContent = 'Devolución parcial'; }
+      if (box) box.classList.toggle('own', own.length > 0 && !cons.length);
     }
     const money = (v) => (v < -0.004 ? '-' : '') + '$' + Math.abs(Number(v) || 0).toFixed(2);
     function summaryBoxes(S) {
       return [
-        { l: 'A pagar a Kitton', v: S.kitton, sub: `${S.consSold} u. vendidas, al costo`, c: '#4f46e5', rgb: [79, 70, 229] },
-        { l: 'Mercadería devuelta', v: S.returned, sub: `${S.retUnits} u. a devolver, al costo`, c: '#d97706', rgb: [180, 83, 9] },
+        { l: 'A pagar a proveedores', v: S.kitton, sub: suppliersOf(S).map(g => `${shortSup(g.name)} ${money(g.pay)}`).join(' · ') || 'Sin consignación', c: '#4f46e5', rgb: [79, 70, 229] },
+        { l: 'Mercadería a devolver', v: S.returned, sub: `${S.retUnits} u. · ` + (suppliersOf(S).map(g => `${shortSup(g.name)} ${g.ret} u.`).join(' · ') || 'nada'), c: '#d97706', rgb: [180, 83, 9] },
         { l: 'Queda en inventario', v: S.stockVal, sub: `${S.stockUnits} u. propias al costo · PVP ${money(S.stockPvp)}`, c: '#475569', rgb: [71, 85, 105] },
         { l: 'Vendido en total', v: S.sales, sub: `${S.tickets} tickets · ${S.units} u.`, c: '#1e1b4b', rgb: [30, 27, 75] },
         { l: 'Ganancia de la venta', v: S.gross, sub: `Bruta · margen ${S.margin.toFixed(1)}%`, c: '#059669', rgb: [5, 150, 105] },
@@ -2601,9 +2638,10 @@
     function summaryStatement(S) {
       const rows = [
         ['Vendido en total (cobrado)', S.sales, 'h'],
-        ['   Consignación (Kitton)', S.revCons, 's'],
+        ['   Consignación', S.revCons, 's'],
         ['   Compra propia', S.revOwn, 's'],
-        ['(-) Costo de lo vendido en consignación = pago a Kitton', -S.cogsCons, ''],
+        ['(-) Costo de lo vendido en consignación = pago a proveedores', -S.cogsCons, ''],
+        ...suppliersOf(S).map(g => [`   ${g.name}`, -g.pay, 's']),
         ['(-) Costo de lo vendido de compra propia', -S.cogsOwn, ''],
         ['(=) Ganancia de la venta (bruta)', S.gross, 'h'],
         ['(-) Gastos de la feria', -S.expenses, '']
@@ -2617,7 +2655,7 @@
         ['Ganancia neta', S.net, ''],
         ['(-) Inventario propio que queda (al costo, aún no es dinero)', -S.stockVal, ''],
         ['(=) Resultado en caja', S.cash, 'h'],
-        ['   = vendido - pago a Kitton - lo invertido en compra propia - gastos', null, 's']
+        ['   = vendido - pago a proveedores - lo invertido en compra propia - gastos', null, 's']
       ];
     }
     function renderLiqSummary() {
@@ -2630,7 +2668,7 @@
           <div class="grid-6" style="margin-bottom:12px;">${summaryBoxes(S).map(b => `<div class="kpi-box"><p class="kpi-label">${esc(b.l)}</p><p class="kpi-val" style="color:${b.c};">${money(b.v)}</p><p class="kpi-sub">${esc(b.sub)}</p></div>`).join('')}</div>
           <div style="background:var(--primary-soft);border:1px solid #c7d2fe;border-radius:10px;padding:10px 12px;font-size:13px;">
             <strong>Resultado en caja: ${money(S.cash)}</strong>
-            <span class="prod-meta"> = vendido ${money(S.sales)} − Kitton ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}. Más el inventario propio que queda (${money(S.stockVal)}) da la ganancia neta.</span>
+            <span class="prod-meta"> = vendido ${money(S.sales)} − proveedores ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}. Más el inventario propio que queda (${money(S.stockVal)}) da la ganancia neta.</span>
           </div>
         </div>`;
     }
@@ -2868,7 +2906,8 @@
         doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
         doc.text(pdfText('LIQUIDACIÓN Y RESUMEN DE LA FERIA'), TX, 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
-        doc.text(pdfText('Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026'), TX, 18.5);
+        const supLine = 'Consignación: ' + (suppliersOf(S).map(g => `${g.name}${g.invoices.length ? ' (Fact. ' + g.invoices.join(', ') + ')' : ''}`).join(' · ') || 'ninguna');
+        doc.text(pdfText(supLine.length > 120 ? supLine.slice(0, 119) + '.' : supLine), TX, 18.5);
         doc.text(pdfText(`Evento: ${evName} (${evPeriod}) · Generado: ${new Date().toLocaleString('es-EC')}`), TX, 24);
         let y = 36;
 
@@ -2886,7 +2925,7 @@
         doc.setTextColor(30, 27, 75); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
         doc.text(`Resultado en caja: ${money(S.cash)}`, M + 4, y + 7);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(71, 85, 105);
-        doc.text(pdfText(`= vendido ${money(S.sales)} - Kitton ${money(S.kitton)} - compra propia ${money(S.ownInv)} - gastos ${money(S.expenses)}`), M + 50, y + 7);
+        doc.text(pdfText(`= vendido ${money(S.sales)} - proveedores ${money(S.kitton)} - compra propia ${money(S.ownInv)} - gastos ${money(S.expenses)}`), M + 50, y + 7);
         y += 17;
 
         const ensure = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = 16; } };
@@ -2912,13 +2951,21 @@
         };
         const fit = (t, n) => { t = pdfText(t); return t.length > n ? t.slice(0, n - 1) + '.' : t; };
 
-        section('1. Consignación - Kitton Home Center (a pagar y a devolver)');
-        table([18, 66, 14, 14, 16, 18, 20, 20],
-          ['Código', 'Producto', 'Recib.', 'Vend.', 'Devolver', 'Costo u.', 'A pagar', 'Val. devol.'],
-          S.cons.map(r => [r.p.sku, fit(r.p.name, 40), r.rec, r.sold, r.ret, money(r.cost), money(r.pay), money(r.retVal)]),
-          ['TOTAL', '', S.consRec, S.consSold, S.retUnits, '', money(S.kitton), money(S.returned)], 2);
+        let secN = 1;
+        const groups = suppliersOf(S);
+        if (!groups.length) { section(`${secN++}. Consignación`); doc.setTextColor(100, 116, 139); doc.setFontSize(9); doc.text('Sin productos en consignación.', M, y); y += 8; }
+        groups.forEach(g => {
+          section(`${secN++}. Consignación - ${g.name} (a pagar y a devolver)`);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(71, 85, 105);
+          doc.text(pdfText(`${g.invoices.length ? 'Fact. ' + g.invoices.join(', ') + ' · ' : ''}Plazo de devolución: ${supplierDeadline(g.name) || 'no registrado'} · A pagar ${money(g.pay)} · Devolver ${g.ret} u. (${money(g.retVal)})`), M + 1, y);
+          y += 7.5;
+          table([18, 66, 14, 14, 16, 18, 20, 20],
+            ['Código', 'Producto', 'Recib.', 'Vend.', 'Devolver', 'Costo u.', 'A pagar', 'Val. devol.'],
+            g.rows.map(r => [r.p.sku, fit(r.p.name, 40), r.rec, r.sold, r.ret, money(r.cost), money(r.pay), money(r.retVal)]),
+            ['TOTAL ' + shortSup(g.name).toUpperCase(), '', g.rec, g.sold, g.ret, '', money(g.pay), money(g.retVal)], 2);
+        });
 
-        section('2. Compra propia - lo que queda en inventario');
+        section(`${secN++}. Compra propia - lo que queda en inventario`);
         if (S.own.length) {
           table([16, 58, 13, 13, 13, 17, 19, 18, 19],
             ['Código', 'Producto', 'Compr.', 'Vend.', 'Queda', 'Costo u.', 'Valor queda', 'Vendido', 'Ganancia'],
@@ -2941,12 +2988,12 @@
           });
           y += 3;
         };
-        section('3. Estado de resultados');
+        section(`${secN++}. Estado de resultados`);
         statement(summaryStatement(S));
         ensure(10);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100, 116, 139);
         doc.text(pdfText('Cobros por método: ' + PAY_METHODS.map(m => `${m} ${money(S.pay[m])}`).join(' · ')), M + 2, y); y += 8;
-        section('4. Conciliación con la caja');
+        section(`${secN++}. Conciliación con la caja`);
         statement(cashStatement(S));
 
         const pages = doc.getNumberOfPages();
@@ -2979,16 +3026,16 @@
         button{padding:8px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:700;} @media print{button{display:none}}
       </style></head><body><button onclick="window.print()">Imprimir</button>
         <h1>Liquidación y resumen de la feria</h1>
-        <p class="sub">Kitton Home Center · Fact. #006-225-000010820 · Consignación · Plazo de devolución: 28/12/2026 · Evento: ${esc(evName)} · Generado: ${esc(new Date().toLocaleString('es-EC'))}</p>
+        <p class="sub">Consignación: ${esc(suppliersOf(S).map(g => g.name + (g.invoices.length ? ' (Fact. ' + g.invoices.join(', ') + ')' : '')).join(' · ') || 'ninguna')} · Evento: ${esc(evName)} · Generado: ${esc(new Date().toLocaleString('es-EC'))}</p>
         <div class="grid">${summaryBoxes(S).map(b => `<div class="box"><span>${esc(b.l)}</span><b style="color:${b.c}">${money(b.v)}</b><small>${esc(b.sub)}</small></div>`).join('')}</div>
-        <div class="cash"><b>Resultado en caja: ${money(S.cash)}</b> = vendido ${money(S.sales)} − Kitton ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}</div>
-        <h2>1. Consignación — Kitton Home Center</h2>
-        <table><thead>${tr(['Código', 'Producto', 'Recib.', 'Vend.', 'Devolver', 'Costo u.', 'A pagar', 'Val. devol.'], 'th')}</thead><tbody>${S.cons.map(r => tr([r.p.sku, r.p.name, r.rec, r.sold, r.ret, money(r.cost), money(r.pay), money(r.retVal)])).join('')}</tbody><tfoot>${tr(['TOTAL', '', S.consRec, S.consSold, S.retUnits, '', money(S.kitton), money(S.returned)])}</tfoot></table>
-        <h2>2. Compra propia — lo que queda en inventario</h2>
+        <div class="cash"><b>Resultado en caja: ${money(S.cash)}</b> = vendido ${money(S.sales)} − proveedores ${money(S.kitton)} − compra propia ${money(S.ownInv)} − gastos ${money(S.expenses)}</div>
+        ${suppliersOf(S).map((g, i) => `<h2>${i + 1}. Consignación — ${esc(g.name)}</h2><p class="sub">${g.invoices.length ? 'Fact. ' + esc(g.invoices.join(', ')) + ' · ' : ''}Plazo de devolución: ${esc(supplierDeadline(g.name) || 'no registrado')} · A pagar ${money(g.pay)} · Devolver ${g.ret} u. (${money(g.retVal)})</p>
+        <table><thead>${tr(['Código', 'Producto', 'Recib.', 'Vend.', 'Devolver', 'Costo u.', 'A pagar', 'Val. devol.'], 'th')}</thead><tbody>${g.rows.map(r => tr([r.p.sku, r.p.name, r.rec, r.sold, r.ret, money(r.cost), money(r.pay), money(r.retVal)])).join('')}</tbody><tfoot>${tr(['TOTAL ' + g.name.toUpperCase(), '', g.rec, g.sold, g.ret, '', money(g.pay), money(g.retVal)])}</tfoot></table>`).join('')}
+        <h2>${suppliersOf(S).length + 1}. Compra propia — lo que queda en inventario</h2>
         <table><thead>${tr(['Código', 'Producto', 'Compr.', 'Vend.', 'Queda', 'Costo u.', 'Valor queda', 'Vendido', 'Ganancia'], 'th')}</thead><tbody>${S.own.map(r => tr([r.p.sku, r.p.name, r.bought, r.sold, r.stock, money(r.cost), money(r.stockVal), money(r.rev), money(r.prof)])).join('')}</tbody><tfoot>${tr(['TOTAL', '', S.own.reduce((a, r) => a + r.bought, 0), S.own.reduce((a, r) => a + r.sold, 0), S.stockUnits, '', money(S.stockVal), money(S.ownRev), money(S.ownProf)])}</tfoot></table>
-        <h2>3. Estado de resultados</h2><table><tbody>${st(summaryStatement(S))}</tbody></table>
+        <h2>${suppliersOf(S).length + 2}. Estado de resultados</h2><table><tbody>${st(summaryStatement(S))}</tbody></table>
         <p class="sub" style="margin-top:6px;">Cobros por método: ${PAY_METHODS.map(m => `${esc(m)} ${money(S.pay[m])}`).join(' · ')}</p>
-        <h2>4. Conciliación con la caja</h2><table><tbody>${st(cashStatement(S))}</tbody></table>
+        <h2>${suppliersOf(S).length + 3}. Conciliación con la caja</h2><table><tbody>${st(cashStatement(S))}</tbody></table>
       </body></html>`;
       await saveFile(`Liquidacion_${slugify(evName)}.html`, html);
     }
